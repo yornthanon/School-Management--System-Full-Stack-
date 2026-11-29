@@ -9,19 +9,25 @@ import {subjectsApi} from '@/src/api/subjects';
 import {Button} from '@/src/components/ui/Button';
 import {ConfirmDialog} from '@/src/components/ui/ConfirmDialog';
 import {EmptyState} from '@/src/components/ui/EmptyState';
-import {Input, Textarea} from '@/src/components/ui/Input';
+import {Input, Select, Textarea} from '@/src/components/ui/Input';
 import {Modal} from '@/src/components/ui/Modal';
 import {Pagination} from '@/src/components/ui/Pagination';
 import {Table, type TableColumn} from '@/src/components/ui/Table';
 import {TableSkeleton} from '@/src/components/ui/TableSkeleton';
 import {parseApiError} from '@/src/lib/errorParser';
+import {formatEducationLevelLabel} from '@/src/lib/utils';
 import type {Subject} from '@/src/types';
 
 const subjectSchema = z.object({
   code: z.string().min(2, 'Subject code is required'),
   name: z.string().min(2, 'Subject name is required'),
   department: z.string().min(2, 'Department is required'),
+  educationLevel: z.enum(['ALL', 'PRIMARY', 'LOWER_SECONDARY', 'UPPER_SECONDARY']),
+  gradeRange: z.string().min(1, 'Grade range is required'),
   credits: z.number().min(1, 'Minimum 1 credit').max(10, 'Maximum 10 credits'),
+  maxScore: z.number().min(10, 'Minimum 10').max(1000, 'Maximum 1000'),
+  passingThreshold: z.number().min(1, 'Minimum 1').max(1000, 'Maximum 1000'),
+  weight: z.number().min(0.5, 'Minimum 0.5').max(10, 'Maximum 10'),
   description: z.string().optional(),
 });
 
@@ -31,6 +37,7 @@ export function SubjectsPage() {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(0);
   const [search, setSearch] = useState('');
+  const [levelFilter, setLevelFilter] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Subject | null>(null);
   const [deleting, setDeleting] = useState<Subject | null>(null);
@@ -38,12 +45,23 @@ export function SubjectsPage() {
 
   const {data, isLoading} = useQuery({
     queryKey: ['subjects', {page, search}],
-    queryFn: () => subjectsApi.list({page, size: 12, search: search || undefined, sort: 'code,asc'}),
+    queryFn: () => subjectsApi.list({page, size: 50, search: search || undefined, sort: 'code,asc'}),
   });
 
   const form = useForm<SubjectFormValues>({
     resolver: zodResolver(subjectSchema),
-    defaultValues: {code: '', name: '', department: 'STEM', credits: 4, description: ''},
+    defaultValues: {
+      code: '',
+      name: '',
+      department: 'STEM',
+      educationLevel: 'ALL',
+      gradeRange: '1-12',
+      credits: 4,
+      maxScore: 100,
+      passingThreshold: 50,
+      weight: 1,
+      description: '',
+    },
   });
 
   const saveMutation = useMutation({
@@ -78,12 +96,26 @@ export function SubjectsPage() {
     },
   });
 
-  const rows = data?.content || [];
+  const allRows = data?.content || [];
+  const rows = levelFilter
+    ? allRows.filter((s) => (s.educationLevel || 'ALL') === levelFilter || s.educationLevel === 'ALL')
+    : allRows;
 
   const openCreate = () => {
     setEditing(null);
     setDeleteError(null);
-    form.reset({code: '', name: '', department: 'STEM', credits: 4, description: ''});
+    form.reset({
+      code: '',
+      name: '',
+      department: 'STEM',
+      educationLevel: 'ALL',
+      gradeRange: '1-12',
+      credits: 4,
+      maxScore: 100,
+      passingThreshold: 50,
+      weight: 1,
+      description: '',
+    });
     setModalOpen(true);
   };
 
@@ -94,7 +126,12 @@ export function SubjectsPage() {
       code: s.code,
       name: s.name,
       department: s.department,
+      educationLevel: s.educationLevel ?? 'ALL',
+      gradeRange: s.gradeRange || '1-12',
       credits: s.credits,
+      maxScore: s.maxScore ?? 100,
+      passingThreshold: s.passingThreshold ?? 50,
+      weight: s.weight ?? 1,
       description: s.description || '',
     });
     setModalOpen(true);
@@ -110,26 +147,38 @@ export function SubjectsPage() {
     {
       key: 'name',
       header: 'Subject',
-      cellClassName: 'font-medium text-slate-900',
-      render: (subj) => subj.name,
+      render: (subj) => (
+        <div>
+          <div className="font-medium text-slate-900">{subj.name}</div>
+          <div className="text-xs text-slate-500">
+            {subj.department} · {formatEducationLevelLabel(subj.educationLevel || 'ALL')}
+          </div>
+        </div>
+      ),
     },
     {
-      key: 'department',
-      header: 'Department',
-      cellClassName: 'text-slate-600',
-      render: (subj) => subj.department,
+      key: 'gradeRange',
+      header: 'Grades',
+      cellClassName: 'text-slate-600 tabular-nums whitespace-nowrap',
+      render: (subj) => `Grades ${subj.gradeRange || '1–12'}`,
+    },
+    {
+      key: 'maxScore',
+      header: 'Max / Pass',
+      cellClassName: 'font-mono text-xs text-slate-700 tabular-nums whitespace-nowrap',
+      render: (subj) => `${subj.maxScore ?? 100} / ${subj.passingThreshold ?? 50}`,
+    },
+    {
+      key: 'weight',
+      header: 'Weight',
+      cellClassName: 'font-mono text-xs text-slate-700 tabular-nums whitespace-nowrap',
+      render: (subj) => `${subj.weight ?? 1}x`,
     },
     {
       key: 'credits',
       header: 'Credits',
       cellClassName: 'tabular-nums text-slate-700',
       render: (subj) => subj.credits,
-    },
-    {
-      key: 'description',
-      header: 'Description',
-      cellClassName: 'text-slate-500 max-w-xs truncate',
-      render: (subj) => subj.description || '-',
     },
     {
       key: 'actions',
@@ -187,16 +236,31 @@ export function SubjectsPage() {
             </div>
             <div>
               <h2 className="font-display font-semibold text-sm text-slate-900">
-                Curriculum Subjects
+                K–12 Curriculum Subjects
               </h2>
               <p className="text-xs text-slate-500 tabular-nums">
-                {data?.totalElements ?? 0} catalog courses
+                {rows.length} catalog courses with score scales &amp; coefficients
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <div className="relative w-56">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <select
+              aria-label="Filter by education level"
+              value={levelFilter}
+              onChange={(e) => {
+                setLevelFilter(e.target.value);
+                setPage(0);
+              }}
+              className="px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4F5DF5]"
+            >
+              <option value="">All levels</option>
+              <option value="PRIMARY">Primary (1–6)</option>
+              <option value="LOWER_SECONDARY">Lower Secondary (7–9)</option>
+              <option value="UPPER_SECONDARY">Upper Secondary (10–12)</option>
+            </select>
+
+            <div className="relative w-52">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
@@ -219,12 +283,12 @@ export function SubjectsPage() {
         </div>
 
         {isLoading ? (
-          <TableSkeleton rows={5} cols={6} />
+          <TableSkeleton rows={5} cols={7} />
         ) : rows.length === 0 ? (
           <EmptyState
             icon={BookOpen}
             title="No subjects found"
-            description="Create curriculum subjects to assign them to classrooms and teachers."
+            description="Create curriculum subjects across Primary and Secondary grades."
             actionLabel="Add Subject"
             onAction={openCreate}
           />
@@ -235,7 +299,7 @@ export function SubjectsPage() {
               page={data?.number ?? 0}
               totalPages={data?.totalPages ?? 1}
               totalElements={data?.totalElements ?? 0}
-              size={data?.size ?? 12}
+              size={data?.size ?? 50}
               onPageChange={setPage}
             />
           </>
@@ -246,7 +310,7 @@ export function SubjectsPage() {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title={editing ? 'Edit Subject' : 'Add Subject'}
-        description="Define course catalog codes, departments, and credit weights."
+        description="Configure subject code, level applicability, max score, passing threshold, and weighted coefficient."
       >
         <form
           onSubmit={form.handleSubmit((vals) => saveMutation.mutate(vals))}
@@ -267,11 +331,45 @@ export function SubjectsPage() {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <Input
               label="Department"
               error={form.formState.errors.department?.message}
               {...form.register('department')}
+            />
+            <Select label="Education Level" {...form.register('educationLevel')}>
+              <option value="ALL">All Levels (1–12)</option>
+              <option value="PRIMARY">Primary (1–6)</option>
+              <option value="LOWER_SECONDARY">Lower Secondary (7–9)</option>
+              <option value="UPPER_SECONDARY">Upper Secondary (10–12)</option>
+            </Select>
+            <Input
+              label="Grade Range"
+              placeholder="10-12"
+              error={form.formState.errors.gradeRange?.message}
+              {...form.register('gradeRange')}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <Input
+              label="Max Score"
+              type="number"
+              error={form.formState.errors.maxScore?.message}
+              {...form.register('maxScore', {valueAsNumber: true})}
+            />
+            <Input
+              label="Pass Score"
+              type="number"
+              error={form.formState.errors.passingThreshold?.message}
+              {...form.register('passingThreshold', {valueAsNumber: true})}
+            />
+            <Input
+              label="Weight (Coeff)"
+              type="number"
+              step="0.5"
+              error={form.formState.errors.weight?.message}
+              {...form.register('weight', {valueAsNumber: true})}
             />
             <Input
               label="Credits"
@@ -285,7 +383,7 @@ export function SubjectsPage() {
 
           <Textarea
             label="Description"
-            rows={3}
+            rows={2}
             error={form.formState.errors.description?.message}
             {...form.register('description')}
           />

@@ -11,19 +11,37 @@ import {
   verifyPassword,
 } from './auth.ts';
 import {paginateAndSort, sendNotFound, sendValidationError} from './pagination.ts';
-import {computeLetterGrade, sanitizeUser, store} from './store.ts';
-import type {AttendanceStatus, Role} from './types.ts';
+import {computeLetterGrade, inferEducationLevel, inferStreamFromName, sanitizeUser, store} from './store.ts';
+import {checkPeriodLock, recordAudit} from './audit.ts';
+import {registerK12Routes} from './k12Routes.ts';
+import type {
+  AcademicStream,
+  AttendanceStatus,
+  EducationLevel,
+  Gender,
+  Role,
+  StudentStatus,
+} from './types.ts';
 
 const VALID_ROLES: Role[] = ['ADMIN', 'TEACHER', 'STUDENT'];
 const VALID_ATTENDANCE: AttendanceStatus[] = ['PRESENT', 'LATE', 'ABSENT', 'EXCUSED'];
+const VALID_STUDENT_STATUSES: StudentStatus[] = [
+  'ACTIVE',
+  'INACTIVE',
+  'SUSPENDED',
+  'TRANSFERRED',
+  'DROPPED',
+  'GRADUATED',
+];
 
 function findStudentForUser(user: {id: number; username: string; email: string}) {
   const db = store.getState();
   return db.students.find(
     (s) =>
-      s.userId === user.id ||
-      s.username.toLowerCase() === user.username.toLowerCase() ||
-      s.email.toLowerCase() === user.email.toLowerCase(),
+      !s.deletedAt &&
+      (s.userId === user.id ||
+        s.username.toLowerCase() === user.username.toLowerCase() ||
+        s.email.toLowerCase() === user.email.toLowerCase()),
   );
 }
 
@@ -31,9 +49,10 @@ function findTeacherForUser(user: {id: number; username: string; email: string})
   const db = store.getState();
   return db.teachers.find(
     (t) =>
-      t.userId === user.id ||
-      t.username.toLowerCase() === user.username.toLowerCase() ||
-      t.email.toLowerCase() === user.email.toLowerCase(),
+      !t.deletedAt &&
+      (t.userId === user.id ||
+        t.username.toLowerCase() === user.username.toLowerCase() ||
+        t.email.toLowerCase() === user.email.toLowerCase()),
   );
 }
 
@@ -114,13 +133,14 @@ export function createApiRouter(): Router {
   });
 
   router.post('/auth/login', (req, res) => {
-    const {email, password} = req.body ?? {};
-    if (!email || !password || typeof email !== 'string' || typeof password !== 'string') {
+    const rawIdentifier = req.body?.username ?? req.body?.email;
+    const password = req.body?.password;
+    if (!rawIdentifier || !password || typeof rawIdentifier !== 'string' || typeof password !== 'string') {
       res.status(401).json({message: 'Invalid email or username'});
       return;
     }
 
-    const identifier = email.trim().toLowerCase();
+    const identifier = rawIdentifier.trim().toLowerCase();
     const db = store.getState();
     const user = db.users.find(
       (u) =>
@@ -184,7 +204,9 @@ export function createApiRouter(): Router {
     db.users.push(newUser);
 
     const existingStudent = db.students.find(
-      (s) => s.email.toLowerCase() === cleanEmail || s.username.toLowerCase() === cleanUsername,
+      (s) =>
+        !s.deletedAt &&
+        (s.email.toLowerCase() === cleanEmail || s.username.toLowerCase() === cleanUsername),
     );
     if (existingStudent) {
       existingStudent.userId = newUser.id;
@@ -197,12 +219,15 @@ export function createApiRouter(): Router {
         username: cleanUsername,
         fullName: fullName.trim(),
         email: cleanEmail,
+        gender: 'MALE',
         gradeLevel: '10',
         guardianName: '',
         guardianPhone: '',
         dateOfBirth: '2010-01-01',
+        admissionDate: new Date().toISOString().slice(0, 10),
         status: 'ACTIVE',
         avatarIndex: studentId % 2 === 0 ? 3 : 2,
+        deletedAt: null,
         createdAt: new Date().toISOString(),
       });
     }
@@ -400,7 +425,7 @@ export function createApiRouter(): Router {
 
     // Link or create role profile record
     if (role === 'STUDENT') {
-      const existing = db.students.find((s) => s.email.toLowerCase() === cleanEmail);
+      const existing = db.students.find((s) => !s.deletedAt && s.email.toLowerCase() === cleanEmail);
       if (existing) existing.userId = newUser.id;
       else {
         const sid = store.nextId();
@@ -411,17 +436,20 @@ export function createApiRouter(): Router {
           username: cleanUsername,
           fullName: fullName.trim(),
           email: cleanEmail,
+          gender: 'MALE',
           gradeLevel: '10',
           guardianName: '',
           guardianPhone: '',
           dateOfBirth: '2010-01-01',
+          admissionDate: new Date().toISOString().slice(0, 10),
           status: 'ACTIVE',
           avatarIndex: sid % 2 === 0 ? 3 : 2,
+          deletedAt: null,
           createdAt: new Date().toISOString(),
         });
       }
     } else if (role === 'TEACHER') {
-      const existing = db.teachers.find((t) => t.email.toLowerCase() === cleanEmail);
+      const existing = db.teachers.find((t) => !t.deletedAt && t.email.toLowerCase() === cleanEmail);
       if (existing) existing.userId = newUser.id;
       else {
         const tid = store.nextId();
@@ -434,10 +462,13 @@ export function createApiRouter(): Router {
           email: cleanEmail,
           subject: 'General Studies',
           department: 'Academic',
+          qualifications: 'B.Ed.',
+          specialization: 'General Studies',
           phone: '',
           hireDate: new Date().toISOString().slice(0, 10),
           status: 'ACTIVE',
           avatarIndex: 1,
+          deletedAt: null,
           createdAt: new Date().toISOString(),
         });
       }
@@ -483,7 +514,7 @@ export function createApiRouter(): Router {
     res.json(sanitizeUser(user));
   });
 
-  router.put('/users/:id', requireAuth, requireRole('ADMIN'), (req, res) => {
+  router.put('/users/:id', requireAuth, requireRole('ADMIN'), (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
     const db = store.getState();
     const user = db.users.find((u) => u.id === id);
@@ -492,10 +523,20 @@ export function createApiRouter(): Router {
       return;
     }
     const {fullName, email, role, active} = req.body ?? {};
+    const prevActive = user.active;
     if (fullName !== undefined) user.fullName = String(fullName).trim();
     if (email !== undefined) user.email = String(email).trim().toLowerCase();
     if (role !== undefined && VALID_ROLES.includes(role)) user.role = role;
     if (typeof active === 'boolean') user.active = active;
+    if (typeof active === 'boolean' && active !== prevActive) {
+      recordAudit(
+        req.currentUser,
+        'USER_STATUS_CHANGED',
+        'User',
+        user.id,
+        `${user.username} (${user.role}) marked ${active ? 'ACTIVE' : 'DEACTIVATED'}`,
+      );
+    }
     store.commit();
     res.json(sanitizeUser(user));
   });
@@ -541,7 +582,7 @@ export function createApiRouter(): Router {
   // STUDENTS
   // ========================
   router.get('/students/count', requireAuth, (_req, res) => {
-    res.json({count: store.getState().students.length});
+    res.json({count: store.getState().students.filter((s) => !s.deletedAt).length});
   });
 
   router.get('/students/me', requireAuth, (req: AuthenticatedRequest, res) => {
@@ -556,7 +597,9 @@ export function createApiRouter(): Router {
   router.get('/students/username/:username', requireAuth, (req, res) => {
     const student = store
       .getState()
-      .students.find((s) => s.username.toLowerCase() === req.params.username.toLowerCase());
+      .students.find(
+        (s) => !s.deletedAt && s.username.toLowerCase() === req.params.username.toLowerCase(),
+      );
     if (!student) {
       sendNotFound(res, req.path, 'Student not found');
       return;
@@ -570,8 +613,10 @@ export function createApiRouter(): Router {
     const search = typeof req.query.search === 'string' ? req.query.search.trim().toLowerCase() : '';
     const classroomId = req.query.classroomId ? Number(req.query.classroomId) : null;
     const statusFilter = typeof req.query.status === 'string' ? req.query.status.trim().toUpperCase() : '';
+    const levelFilter = typeof req.query.level === 'string' ? req.query.level.trim().toUpperCase() : '';
+    const includeArchived = req.query.includeDeleted === 'true';
 
-    let list = db.students;
+    let list = includeArchived ? db.students : db.students.filter((s) => !s.deletedAt);
     if (role === 'STUDENT') {
       const own = findStudentForUser(req.currentUser!);
       list = own ? [own] : [];
@@ -588,6 +633,10 @@ export function createApiRouter(): Router {
 
     if (statusFilter) {
       list = list.filter((s) => s.status === statusFilter);
+    }
+
+    if (levelFilter) {
+      list = list.filter((s) => inferEducationLevel(s.gradeLevel) === levelFilter);
     }
 
     if (search) {
@@ -607,6 +656,7 @@ export function createApiRouter(): Router {
         : undefined;
       return {
         ...s,
+        educationLevel: classroom?.educationLevel || inferEducationLevel(s.gradeLevel),
         classroomId: classroom?.id ?? null,
         classroomName: classroom?.name ?? 'Unassigned',
       };
@@ -615,15 +665,17 @@ export function createApiRouter(): Router {
     res.json(paginateAndSort(enriched as unknown as Record<string, unknown>[], req));
   });
 
-  router.post('/students', requireAuth, requireRole('ADMIN'), (req, res) => {
+  router.post('/students', requireAuth, requireRole('ADMIN'), (req: AuthenticatedRequest, res) => {
     const {
       username,
       fullName,
       email,
+      gender,
       gradeLevel,
       guardianName,
       guardianPhone,
       dateOfBirth,
+      admissionDate,
       status,
       createLogin,
       password,
@@ -649,7 +701,7 @@ export function createApiRouter(): Router {
     const db = store.getState();
     const cleanEmail = email.trim().toLowerCase();
     const cleanUsername = username.trim().toLowerCase();
-    if (db.students.some((s) => s.email.toLowerCase() === cleanEmail)) {
+    if (db.students.some((s) => !s.deletedAt && s.email.toLowerCase() === cleanEmail)) {
       sendValidationError(res, req.path, {email: 'Student email already exists'});
       return;
     }
@@ -680,6 +732,14 @@ export function createApiRouter(): Router {
       linkedUserId = userId;
     }
 
+    const cleanGender: Gender =
+      String(gender || '').toUpperCase() === 'FEMALE' ? 'FEMALE' : 'MALE';
+    const cleanStatus: StudentStatus = VALID_STUDENT_STATUSES.includes(
+      String(status || '').toUpperCase() as StudentStatus,
+    )
+      ? (String(status).toUpperCase() as StudentStatus)
+      : 'ACTIVE';
+
     const id = store.nextId();
     const student = {
       id,
@@ -688,22 +748,32 @@ export function createApiRouter(): Router {
       username: cleanUsername,
       fullName: fullName.trim(),
       email: cleanEmail,
+      gender: cleanGender,
       gradeLevel: String(gradeLevel || '10'),
       guardianName: String(guardianName || ''),
       guardianPhone: String(guardianPhone || ''),
       dateOfBirth: String(dateOfBirth || '2010-01-01'),
-      status: status === 'INACTIVE' ? ('INACTIVE' as const) : ('ACTIVE' as const),
-      avatarIndex: id % 2 === 0 ? 3 : 2,
+      admissionDate: String(admissionDate || new Date().toISOString().slice(0, 10)),
+      status: cleanStatus,
+      avatarIndex: cleanGender === 'FEMALE' ? 3 : 2,
+      deletedAt: null,
       createdAt: new Date().toISOString(),
     };
     db.students.push(student);
+    recordAudit(
+      req.currentUser,
+      'STUDENT_CREATED',
+      'Student',
+      student.id,
+      `Created student ${student.studentCode} (${student.fullName}) in Grade ${student.gradeLevel}`,
+    );
     store.commit();
     res.status(201).json(student);
   });
 
   router.get('/students/:id', requireAuth, (req, res) => {
     const id = Number(req.params.id);
-    const student = store.getState().students.find((s) => s.id === id);
+    const student = store.getState().students.find((s) => s.id === id && !s.deletedAt);
     if (!student) {
       sendNotFound(res, req.path, 'Student not found');
       return;
@@ -711,10 +781,10 @@ export function createApiRouter(): Router {
     res.json(student);
   });
 
-  router.put('/students/:id', requireAuth, requireRole('ADMIN'), (req, res) => {
+  router.put('/students/:id', requireAuth, requireRole('ADMIN'), (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
     const db = store.getState();
-    const student = db.students.find((s) => s.id === id);
+    const student = db.students.find((s) => s.id === id && !s.deletedAt);
     if (!student) {
       sendNotFound(res, req.path, 'Student not found');
       return;
@@ -722,10 +792,12 @@ export function createApiRouter(): Router {
     const {
       fullName,
       email,
+      gender,
       gradeLevel,
       guardianName,
       guardianPhone,
       dateOfBirth,
+      admissionDate,
       status,
       createLogin,
       password,
@@ -759,20 +831,37 @@ export function createApiRouter(): Router {
       });
       student.userId = userId;
     }
+    const prevStatus = student.status;
     if (fullName) student.fullName = String(fullName).trim();
     if (email) student.email = String(email).trim().toLowerCase();
+    if (gender === 'MALE' || gender === 'FEMALE') {
+      student.gender = gender;
+      student.avatarIndex = gender === 'FEMALE' ? 3 : 2;
+    }
     if (gradeLevel) student.gradeLevel = String(gradeLevel);
     if (guardianName !== undefined) student.guardianName = String(guardianName);
     if (guardianPhone !== undefined) student.guardianPhone = String(guardianPhone);
     if (dateOfBirth) student.dateOfBirth = String(dateOfBirth);
-    if (status === 'ACTIVE' || status === 'INACTIVE') student.status = status;
+    if (admissionDate) student.admissionDate = String(admissionDate);
+    if (status && VALID_STUDENT_STATUSES.includes(String(status).toUpperCase() as StudentStatus)) {
+      student.status = String(status).toUpperCase() as StudentStatus;
+    }
+    if (student.status !== prevStatus) {
+      recordAudit(
+        req.currentUser,
+        'STUDENT_STATUS_CHANGED',
+        'Student',
+        student.id,
+        `${student.studentCode} (${student.fullName}) status changed from ${prevStatus} to ${student.status}`,
+      );
+    }
     store.commit();
     res.json(student);
   });
 
   router.put('/students/:id/profile', requireAuth, (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
-    const student = store.getState().students.find((s) => s.id === id);
+    const student = store.getState().students.find((s) => s.id === id && !s.deletedAt);
     if (!student) {
       sendNotFound(res, req.path, 'Student not found');
       return;
@@ -793,20 +882,35 @@ export function createApiRouter(): Router {
     res.json(student);
   });
 
-  router.delete('/students/:id', requireAuth, requireRole('ADMIN'), (req, res) => {
+  router.delete('/students/:id', requireAuth, requireRole('ADMIN'), (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
     const db = store.getState();
-    const idx = db.students.findIndex((s) => s.id === id);
-    if (idx === -1) {
+    const student = db.students.find((s) => s.id === id && !s.deletedAt);
+    if (!student) {
       sendNotFound(res, req.path, 'Student not found');
       return;
     }
-    db.students.splice(idx, 1);
-    db.studentClasses = db.studentClasses.filter((sc) => sc.studentId !== id);
-    db.grades = db.grades.filter((g) => g.studentId !== id);
-    db.attendance = db.attendance.filter((a) => a.studentId !== id);
+    // Soft delete preserves historical grades, enrollments, and attendance logs
+    student.deletedAt = new Date().toISOString();
+    student.status = 'INACTIVE';
+    if (student.userId) {
+      const linkedUser = db.users.find((u) => u.id === student.userId);
+      if (linkedUser) linkedUser.active = false;
+    }
+    db.studentClasses.forEach((sc) => {
+      if (sc.studentId === id && sc.status === 'ENROLLED') {
+        sc.status = 'WITHDRAWN';
+      }
+    });
+    recordAudit(
+      req.currentUser,
+      'STUDENT_SOFT_DELETED',
+      'Student',
+      student.id,
+      `Archived student ${student.studentCode} (${student.fullName}) while preserving historical academic records`,
+    );
     store.commit();
-    res.json({message: 'Student deleted'});
+    res.json({message: 'Student archived (historical records preserved)'});
   });
 
   // ========================
@@ -864,7 +968,9 @@ export function createApiRouter(): Router {
     const db = store.getState();
 
     const details: Record<string, string> = {};
-    if (!db.students.some((s) => s.id === sid)) details.studentId = 'Valid student is required';
+    if (!db.students.some((s) => s.id === sid && !s.deletedAt)) {
+      details.studentId = 'Valid student is required';
+    }
     const classroom = db.classrooms.find((c) => c.id === cid);
     if (!classroom) details.classroomId = 'Valid classroom is required';
     if (
@@ -874,11 +980,21 @@ export function createApiRouter(): Router {
     ) {
       details.classroomId = 'Student is already enrolled in this classroom';
     } else if (classroom) {
-      const enrolledInRoom = db.studentClasses.filter(
-        (sc) => sc.classroomId === cid && sc.status === 'ENROLLED',
-      ).length;
-      if (enrolledInRoom >= classroom.capacity) {
-        details.classroomId = `Classroom ${classroom.name} is at full capacity (${classroom.capacity})`;
+      const sameYearConflict = db.studentClasses.find((sc) => {
+        if (sc.studentId !== sid || sc.status !== 'ENROLLED') return false;
+        const otherRoom = db.classrooms.find((c) => c.id === sc.classroomId);
+        return otherRoom?.academicYear === classroom.academicYear;
+      });
+      if (sameYearConflict) {
+        const otherRoom = db.classrooms.find((c) => c.id === sameYearConflict.classroomId);
+        details.classroomId = `Student already has an active enrollment in ${otherRoom?.name || 'another class'} for ${classroom.academicYear}`;
+      } else {
+        const enrolledInRoom = db.studentClasses.filter(
+          (sc) => sc.classroomId === cid && sc.status === 'ENROLLED',
+        ).length;
+        if (enrolledInRoom >= classroom.capacity) {
+          details.classroomId = `Classroom ${classroom.name} is at full capacity (${classroom.capacity})`;
+        }
       }
     }
     if (Object.keys(details).length > 0) {
@@ -977,9 +1093,10 @@ export function createApiRouter(): Router {
     }
 
     const alreadyEnrolledNames: string[] = [];
+    const sameYearNames: string[] = [];
     const validIds: number[] = [];
     for (const sid of ids) {
-      const student = db.students.find((s) => s.id === sid);
+      const student = db.students.find((s) => s.id === sid && !s.deletedAt);
       if (!student) {
         sendValidationError(res, req.path, {studentIds: 'One or more selected students do not exist'});
         return;
@@ -990,13 +1107,28 @@ export function createApiRouter(): Router {
       if (exists) {
         alreadyEnrolledNames.push(student.fullName);
       } else {
-        validIds.push(sid);
+        const sameYearExists = db.studentClasses.some((sc) => {
+          if (sc.studentId !== sid || sc.status !== 'ENROLLED') return false;
+          const otherRoom = db.classrooms.find((c) => c.id === sc.classroomId);
+          return otherRoom?.academicYear === classroom.academicYear;
+        });
+        if (sameYearExists) {
+          sameYearNames.push(student.fullName);
+        } else {
+          validIds.push(sid);
+        }
       }
     }
 
     if (alreadyEnrolledNames.length > 0) {
       sendValidationError(res, req.path, {
         studentIds: `${alreadyEnrolledNames.join(', ')} already enrolled in ${classroom.name}`,
+      });
+      return;
+    }
+    if (sameYearNames.length > 0) {
+      sendValidationError(res, req.path, {
+        studentIds: `${sameYearNames.join(', ')} already enrolled in another class for ${classroom.academicYear}. Use Move instead.`,
       });
       return;
     }
@@ -1115,13 +1247,15 @@ export function createApiRouter(): Router {
   // TEACHERS
   // ========================
   router.get('/teachers/count', requireAuth, (_req, res) => {
-    res.json({count: store.getState().teachers.length});
+    res.json({count: store.getState().teachers.filter((t) => !t.deletedAt).length});
   });
 
   router.get('/teachers/username/:username', requireAuth, (req, res) => {
     const teacher = store
       .getState()
-      .teachers.find((t) => t.username.toLowerCase() === req.params.username.toLowerCase());
+      .teachers.find(
+        (t) => !t.deletedAt && t.username.toLowerCase() === req.params.username.toLowerCase(),
+      );
     if (!teacher) {
       sendNotFound(res, req.path, 'Teacher not found');
       return;
@@ -1131,7 +1265,9 @@ export function createApiRouter(): Router {
 
   router.get('/teachers/subject/:subject', requireAuth, (req, res) => {
     const subj = req.params.subject.toLowerCase();
-    const rows = store.getState().teachers.filter((t) => t.subject.toLowerCase().includes(subj));
+    const rows = store
+      .getState()
+      .teachers.filter((t) => !t.deletedAt && t.subject.toLowerCase().includes(subj));
     res.json(rows);
   });
 
@@ -1141,7 +1277,7 @@ export function createApiRouter(): Router {
     const subjectFilter =
       typeof req.query.subject === 'string' ? req.query.subject.trim().toLowerCase() : '';
 
-    let list = db.teachers;
+    let list = db.teachers.filter((t) => !t.deletedAt);
     if (subjectFilter) {
       list = list.filter((t) => t.subject.toLowerCase().includes(subjectFilter));
     }
@@ -1151,20 +1287,23 @@ export function createApiRouter(): Router {
           t.fullName.toLowerCase().includes(search) ||
           t.email.toLowerCase().includes(search) ||
           t.subject.toLowerCase().includes(search) ||
-          t.teacherCode.toLowerCase().includes(search),
+          t.teacherCode.toLowerCase().includes(search) ||
+          (t.specialization || '').toLowerCase().includes(search),
       );
     }
 
     res.json(paginateAndSort(list as unknown as Record<string, unknown>[], req));
   });
 
-  router.post('/teachers', requireAuth, requireRole('ADMIN'), (req, res) => {
+  router.post('/teachers', requireAuth, requireRole('ADMIN'), (req: AuthenticatedRequest, res) => {
     const {
       username,
       fullName,
       email,
       subject,
       department,
+      qualifications,
+      specialization,
       phone,
       hireDate,
       status,
@@ -1195,7 +1334,7 @@ export function createApiRouter(): Router {
     const db = store.getState();
     const cleanEmail = email.trim().toLowerCase();
     const cleanUsername = username.trim().toLowerCase();
-    if (db.teachers.some((t) => t.email.toLowerCase() === cleanEmail)) {
+    if (db.teachers.some((t) => !t.deletedAt && t.email.toLowerCase() === cleanEmail)) {
       sendValidationError(res, req.path, {email: 'Teacher email already exists'});
       return;
     }
@@ -1236,20 +1375,30 @@ export function createApiRouter(): Router {
       email: cleanEmail,
       subject: subject.trim(),
       department: String(department || 'Academic'),
+      qualifications: String(qualifications || 'B.Ed.'),
+      specialization: String(specialization || subject.trim()),
       phone: String(phone || ''),
       hireDate: String(hireDate || new Date().toISOString().slice(0, 10)),
       status: status === 'ON_LEAVE' ? ('ON_LEAVE' as const) : ('ACTIVE' as const),
       avatarIndex: 1,
+      deletedAt: null,
       createdAt: new Date().toISOString(),
     };
     db.teachers.push(teacher);
+    recordAudit(
+      req.currentUser,
+      'TEACHER_CREATED',
+      'Teacher',
+      teacher.id,
+      `Created faculty record ${teacher.teacherCode} (${teacher.fullName})`,
+    );
     store.commit();
     res.status(201).json(teacher);
   });
 
   router.get('/teachers/:id', requireAuth, (req, res) => {
     const id = Number(req.params.id);
-    const teacher = store.getState().teachers.find((t) => t.id === id);
+    const teacher = store.getState().teachers.find((t) => t.id === id && !t.deletedAt);
     if (!teacher) {
       sendNotFound(res, req.path, 'Teacher not found');
       return;
@@ -1257,10 +1406,10 @@ export function createApiRouter(): Router {
     res.json(teacher);
   });
 
-  router.put('/teachers/:id', requireAuth, requireRole('ADMIN'), (req, res) => {
+  router.put('/teachers/:id', requireAuth, requireRole('ADMIN'), (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
     const db = store.getState();
-    const teacher = db.teachers.find((t) => t.id === id);
+    const teacher = db.teachers.find((t) => t.id === id && !t.deletedAt);
     if (!teacher) {
       sendNotFound(res, req.path, 'Teacher not found');
       return;
@@ -1270,6 +1419,8 @@ export function createApiRouter(): Router {
       email,
       subject,
       department,
+      qualifications,
+      specialization,
       phone,
       hireDate,
       status,
@@ -1305,20 +1456,32 @@ export function createApiRouter(): Router {
       });
       teacher.userId = userId;
     }
+    const prevStatus = teacher.status;
     if (fullName) teacher.fullName = String(fullName).trim();
     if (email) teacher.email = String(email).trim().toLowerCase();
     if (subject) teacher.subject = String(subject).trim();
     if (department) teacher.department = String(department).trim();
+    if (qualifications !== undefined) teacher.qualifications = String(qualifications).trim();
+    if (specialization !== undefined) teacher.specialization = String(specialization).trim();
     if (phone !== undefined) teacher.phone = String(phone);
     if (hireDate) teacher.hireDate = String(hireDate);
     if (status === 'ACTIVE' || status === 'ON_LEAVE') teacher.status = status;
+    if (teacher.status !== prevStatus) {
+      recordAudit(
+        req.currentUser,
+        'TEACHER_STATUS_CHANGED',
+        'Teacher',
+        teacher.id,
+        `${teacher.teacherCode} (${teacher.fullName}) marked ${teacher.status}`,
+      );
+    }
     store.commit();
     res.json(teacher);
   });
 
   router.put('/teachers/:id/profile', requireAuth, (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
-    const teacher = store.getState().teachers.find((t) => t.id === id);
+    const teacher = store.getState().teachers.find((t) => t.id === id && !t.deletedAt);
     if (!teacher) {
       sendNotFound(res, req.path, 'Teacher not found');
       return;
@@ -1341,17 +1504,29 @@ export function createApiRouter(): Router {
     res.json(teacher);
   });
 
-  router.delete('/teachers/:id', requireAuth, requireRole('ADMIN'), (req, res) => {
+  router.delete('/teachers/:id', requireAuth, requireRole('ADMIN'), (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
     const db = store.getState();
-    const idx = db.teachers.findIndex((t) => t.id === id);
-    if (idx === -1) {
+    const teacher = db.teachers.find((t) => t.id === id && !t.deletedAt);
+    if (!teacher) {
       sendNotFound(res, req.path, 'Teacher not found');
       return;
     }
-    db.teachers.splice(idx, 1);
+    teacher.deletedAt = new Date().toISOString();
+    teacher.status = 'ON_LEAVE';
+    if (teacher.userId) {
+      const linkedUser = db.users.find((u) => u.id === teacher.userId);
+      if (linkedUser) linkedUser.active = false;
+    }
+    recordAudit(
+      req.currentUser,
+      'TEACHER_SOFT_DELETED',
+      'Teacher',
+      teacher.id,
+      `Archived faculty member ${teacher.teacherCode} (${teacher.fullName})`,
+    );
     store.commit();
-    res.json({message: 'Teacher deleted'});
+    res.json({message: 'Teacher archived'});
   });
 
   // ========================
@@ -1382,7 +1557,11 @@ export function createApiRouter(): Router {
 
   router.get('/subjects', requireAuth, (req, res) => {
     const search = typeof req.query.search === 'string' ? req.query.search.trim().toLowerCase() : '';
+    const level = typeof req.query.level === 'string' ? req.query.level.trim().toUpperCase() : '';
     let list = store.getState().subjects;
+    if (level) {
+      list = list.filter((s) => s.educationLevel === level || s.educationLevel === 'ALL');
+    }
     if (search) {
       list = list.filter(
         (s) =>
@@ -1395,7 +1574,18 @@ export function createApiRouter(): Router {
   });
 
   router.post('/subjects', requireAuth, requireRole('ADMIN'), (req, res) => {
-    const {code, name, department, credits, description} = req.body ?? {};
+    const {
+      code,
+      name,
+      department,
+      educationLevel,
+      gradeRange,
+      credits,
+      maxScore,
+      passingThreshold,
+      weight,
+      description,
+    } = req.body ?? {};
     const details: Record<string, string> = {};
     if (!code || typeof code !== 'string' || !code.trim()) details.code = 'Subject code is required';
     if (!name || typeof name !== 'string' || !name.trim()) details.name = 'Subject name is required';
@@ -1404,12 +1594,21 @@ export function createApiRouter(): Router {
       return;
     }
     const db = store.getState();
+    const validLevels = ['ALL', 'PRIMARY', 'LOWER_SECONDARY', 'UPPER_SECONDARY'];
+    const cleanLevel = validLevels.includes(String(educationLevel || '').toUpperCase())
+      ? (String(educationLevel).toUpperCase() as EducationLevel | 'ALL')
+      : 'ALL';
     const subject = {
       id: store.nextId(),
       code: code.trim().toUpperCase(),
       name: name.trim(),
       department: String(department || 'General'),
+      educationLevel: cleanLevel,
+      gradeRange: String(gradeRange || '1-12'),
       credits: Number(credits) > 0 ? Number(credits) : 3,
+      maxScore: Number(maxScore) > 0 ? Number(maxScore) : 100,
+      passingThreshold: Number(passingThreshold) >= 0 ? Number(passingThreshold) : 50,
+      weight: Number(weight) > 0 ? Number(weight) : 1.0,
       description: String(description || ''),
       createdAt: new Date().toISOString(),
     };
@@ -1435,11 +1634,29 @@ export function createApiRouter(): Router {
       sendNotFound(res, req.path, 'Subject not found');
       return;
     }
-    const {code, name, department, credits, description} = req.body ?? {};
+    const {
+      code,
+      name,
+      department,
+      educationLevel,
+      gradeRange,
+      credits,
+      maxScore,
+      passingThreshold,
+      weight,
+      description,
+    } = req.body ?? {};
     if (code) subj.code = String(code).trim().toUpperCase();
     if (name) subj.name = String(name).trim();
     if (department) subj.department = String(department).trim();
+    if (educationLevel) subj.educationLevel = String(educationLevel).toUpperCase() as EducationLevel | 'ALL';
+    if (gradeRange) subj.gradeRange = String(gradeRange).trim();
     if (credits !== undefined) subj.credits = Number(credits) || subj.credits;
+    if (maxScore !== undefined && Number(maxScore) > 0) subj.maxScore = Number(maxScore);
+    if (passingThreshold !== undefined && Number(passingThreshold) >= 0) {
+      subj.passingThreshold = Number(passingThreshold);
+    }
+    if (weight !== undefined && Number(weight) > 0) subj.weight = Number(weight);
     if (description !== undefined) subj.description = String(description);
     store.commit();
     res.json(subj);
@@ -1546,7 +1763,17 @@ export function createApiRouter(): Router {
   });
 
   router.post('/classrooms', requireAuth, requireRole('ADMIN'), (req, res) => {
-    const {name, grade, academicYear, roomNumber, capacity, homeroomTeacherId} = req.body ?? {};
+    const {
+      name,
+      grade,
+      educationLevel,
+      stream,
+      attendanceMode,
+      academicYear,
+      roomNumber,
+      capacity,
+      homeroomTeacherId,
+    } = req.body ?? {};
     const details: Record<string, string> = {};
     if (!name || typeof name !== 'string' || !name.trim()) details.name = 'Classroom name is required';
     if (!grade || typeof grade !== 'string' || !grade.trim()) details.grade = 'Grade is required';
@@ -1555,10 +1782,29 @@ export function createApiRouter(): Router {
       return;
     }
     const db = store.getState();
+    const cleanGrade = grade.trim();
+    const cleanLevel: EducationLevel =
+      educationLevel === 'PRIMARY' ||
+      educationLevel === 'LOWER_SECONDARY' ||
+      educationLevel === 'UPPER_SECONDARY'
+        ? educationLevel
+        : inferEducationLevel(cleanGrade);
+    const cleanStream: AcademicStream =
+      stream === 'SCIENCE' || stream === 'SOCIAL_SCIENCE' || stream === 'GENERAL'
+        ? stream
+        : inferStreamFromName(name.trim());
+
     const classroom = {
       id: store.nextId(),
       name: name.trim(),
-      grade: grade.trim(),
+      grade: cleanGrade,
+      educationLevel: cleanLevel,
+      stream: cleanStream,
+      attendanceMode: (attendanceMode === 'PER_PERIOD' || attendanceMode === 'DAILY'
+        ? attendanceMode
+        : cleanLevel === 'UPPER_SECONDARY'
+          ? 'PER_PERIOD'
+          : 'DAILY') as 'DAILY' | 'PER_PERIOD',
       academicYear: String(academicYear || '2026-2027'),
       roomNumber: String(roomNumber || 'Room 101'),
       capacity: Number(capacity) > 0 ? Number(capacity) : 30,
@@ -1595,9 +1841,35 @@ export function createApiRouter(): Router {
       sendNotFound(res, req.path, 'Classroom not found');
       return;
     }
-    const {name, grade, academicYear, roomNumber, capacity, homeroomTeacherId} = req.body ?? {};
+    const {
+      name,
+      grade,
+      educationLevel,
+      stream,
+      attendanceMode,
+      academicYear,
+      roomNumber,
+      capacity,
+      homeroomTeacherId,
+    } = req.body ?? {};
     if (name) classroom.name = String(name).trim();
-    if (grade) classroom.grade = String(grade).trim();
+    if (grade) {
+      classroom.grade = String(grade).trim();
+      if (!educationLevel) classroom.educationLevel = inferEducationLevel(classroom.grade);
+    }
+    if (
+      educationLevel === 'PRIMARY' ||
+      educationLevel === 'LOWER_SECONDARY' ||
+      educationLevel === 'UPPER_SECONDARY'
+    ) {
+      classroom.educationLevel = educationLevel;
+    }
+    if (stream === 'GENERAL' || stream === 'SCIENCE' || stream === 'SOCIAL_SCIENCE') {
+      classroom.stream = stream;
+    }
+    if (attendanceMode === 'DAILY' || attendanceMode === 'PER_PERIOD') {
+      classroom.attendanceMode = attendanceMode;
+    }
     if (academicYear) classroom.academicYear = String(academicYear).trim();
     if (roomNumber) classroom.roomNumber = String(roomNumber).trim();
     if (capacity !== undefined) classroom.capacity = Number(capacity) || classroom.capacity;
@@ -1978,10 +2250,13 @@ export function createApiRouter(): Router {
       studentId,
       classroomId,
       subjectId,
+      periodId,
       term,
       assessmentName,
       score,
       maxScore,
+      competencyRating,
+      conductRating,
       remarks,
       gradedDate,
     } = req.body ?? {};
@@ -1990,7 +2265,9 @@ export function createApiRouter(): Router {
     const cid = Number(classroomId);
     const subId = Number(subjectId);
     const numScore = Number(score);
-    const numMax = Number(maxScore) > 0 ? Number(maxScore) : 100;
+    const subjectObj = db.subjects.find((s) => s.id === subId);
+    const numMax =
+      Number(maxScore) > 0 ? Number(maxScore) : subjectObj?.maxScore || 100;
 
     let teacherIdForGrade: number | undefined;
     if (req.currentUser!.role === 'TEACHER') {
@@ -2011,15 +2288,33 @@ export function createApiRouter(): Router {
       teacherIdForGrade = teacher.id;
     }
 
+    const cleanDate = String(gradedDate || new Date().toISOString().slice(0, 10));
+    const cleanTerm = String(term || 'Semester 1');
+    const lock = checkPeriodLock(req, 'grades', {
+      date: cleanDate,
+      term: cleanTerm,
+      periodId: periodId ? Number(periodId) : undefined,
+    });
+    if (lock.locked) {
+      res.status(423).json({
+        status: 423,
+        error: 'Locked',
+        message: lock.message,
+      });
+      return;
+    }
+
     const details: Record<string, string> = {};
-    if (!db.students.some((s) => s.id === sid)) details.studentId = 'Valid student is required';
+    if (!db.students.some((s) => s.id === sid && !s.deletedAt)) {
+      details.studentId = 'Valid student is required';
+    }
     if (!db.classrooms.some((c) => c.id === cid)) details.classroomId = 'Valid classroom is required';
-    if (!db.subjects.some((s) => s.id === subId)) details.subjectId = 'Valid subject is required';
+    if (!subjectObj) details.subjectId = 'Valid subject is required';
     if (!assessmentName || typeof assessmentName !== 'string' || !assessmentName.trim()) {
       details.assessmentName = 'Assessment name is required';
     }
-    if (!Number.isFinite(numScore) || numScore < 0 || numScore > Math.min(numMax, 100)) {
-      details.score = `Score must be between 0 and ${Math.min(numMax, 100)}`;
+    if (!Number.isFinite(numScore) || numScore < 0 || numScore > numMax) {
+      details.score = `Score must be between 0 and ${numMax}`;
     }
     if (Object.keys(details).length > 0) {
       sendValidationError(res, req.path, details);
@@ -2032,15 +2327,25 @@ export function createApiRouter(): Router {
       classroomId: cid,
       subjectId: subId,
       teacherId: teacherIdForGrade,
-      term: String(term || 'Fall 2026'),
+      periodId: periodId ? Number(periodId) : lock.period?.id,
+      term: cleanTerm,
       assessmentName: assessmentName.trim(),
       score: numScore,
       maxScore: numMax,
       letterGrade: computeLetterGrade(numScore, numMax),
+      competencyRating: competencyRating ? String(competencyRating) : undefined,
+      conductRating: conductRating ? String(conductRating) : undefined,
       remarks: String(remarks || ''),
-      gradedDate: String(gradedDate || new Date().toISOString().slice(0, 10)),
+      gradedDate: cleanDate,
     };
     db.grades.unshift(grade);
+    recordAudit(
+      req.currentUser,
+      'GRADE_CREATED',
+      'Grade',
+      grade.id,
+      `Recorded score ${grade.score}/${grade.maxScore} for student #${sid} (${subjectObj!.name})`,
+    );
     store.commit();
     res.status(201).json(enrichGrade(grade));
   });
@@ -2082,7 +2387,20 @@ export function createApiRouter(): Router {
         return;
       }
     }
-    const {term, assessmentName, score, maxScore, remarks, gradedDate} = req.body ?? {};
+
+    const lock = checkPeriodLock(req, 'grades', {
+      date: grade.gradedDate,
+      term: grade.term,
+      periodId: grade.periodId,
+    });
+    if (lock.locked) {
+      res.status(423).json({status: 423, error: 'Locked', message: lock.message});
+      return;
+    }
+
+    const {term, assessmentName, score, maxScore, competencyRating, conductRating, remarks, gradedDate} =
+      req.body ?? {};
+    const prevScore = grade.score;
     const nextMax = maxScore !== undefined && Number(maxScore) > 0 ? Number(maxScore) : grade.maxScore;
     if (score !== undefined) {
       const numScore = Number(score);
@@ -2096,8 +2414,18 @@ export function createApiRouter(): Router {
     if (assessmentName) grade.assessmentName = String(assessmentName).trim();
     grade.maxScore = nextMax;
     grade.letterGrade = computeLetterGrade(grade.score, grade.maxScore);
+    if (competencyRating !== undefined) grade.competencyRating = String(competencyRating);
+    if (conductRating !== undefined) grade.conductRating = String(conductRating);
     if (remarks !== undefined) grade.remarks = String(remarks);
     if (gradedDate) grade.gradedDate = String(gradedDate);
+
+    recordAudit(
+      req.currentUser,
+      'GRADE_EDITED',
+      'Grade',
+      grade.id,
+      `Updated score for student #${grade.studentId} from ${prevScore} to ${grade.score}/${grade.maxScore}`,
+    );
     store.commit();
     res.json(enrichGrade(grade));
   });
@@ -2110,8 +2438,8 @@ export function createApiRouter(): Router {
       sendNotFound(res, req.path, 'Grade record not found');
       return;
     }
+    const grade = db.grades[idx];
     if (req.currentUser!.role === 'TEACHER') {
-      const grade = db.grades[idx];
       const teacher = findTeacherForUser(req.currentUser!);
       if (
         !teacher ||
@@ -2130,7 +2458,24 @@ export function createApiRouter(): Router {
         return;
       }
     }
+    const lock = checkPeriodLock(req, 'grades', {
+      date: grade.gradedDate,
+      term: grade.term,
+      periodId: grade.periodId,
+    });
+    if (lock.locked) {
+      res.status(423).json({status: 423, error: 'Locked', message: lock.message});
+      return;
+    }
+
     db.grades.splice(idx, 1);
+    recordAudit(
+      req.currentUser,
+      'GRADE_DELETED',
+      'Grade',
+      id,
+      `Deleted grade #${id} for student #${grade.studentId}`,
+    );
     store.commit();
     res.json({message: 'Grade deleted'});
   });
@@ -2296,7 +2641,17 @@ export function createApiRouter(): Router {
   });
 
   router.post('/attendance', requireAuth, requireRole('ADMIN', 'TEACHER'), (req: AuthenticatedRequest, res) => {
-    const {studentId, classroomId, date, checkInTime, checkOutTime, status, notes} = req.body ?? {};
+    const {
+      studentId,
+      classroomId,
+      subjectId,
+      periodNumber,
+      date,
+      checkInTime,
+      checkOutTime,
+      status,
+      notes,
+    } = req.body ?? {};
     const db = store.getState();
     const sid = Number(studentId);
     const cid = Number(classroomId);
@@ -2304,10 +2659,12 @@ export function createApiRouter(): Router {
 
     if (req.currentUser!.role === 'TEACHER') {
       const teacher = findTeacherForUser(req.currentUser!);
-      if (
-        !teacher ||
-        !db.classroomSubjects.some((cs) => cs.classroomId === cid && cs.teacherId === teacher.id)
-      ) {
+      const cls = db.classrooms.find((c) => c.id === cid);
+      const teaches =
+        teacher &&
+        (db.classroomSubjects.some((cs) => cs.classroomId === cid && cs.teacherId === teacher.id) ||
+          cls?.homeroomTeacherId === teacher.id);
+      if (!teaches) {
         res.status(403).json({
           status: 403,
           error: 'Forbidden',
@@ -2318,7 +2675,9 @@ export function createApiRouter(): Router {
     }
 
     const details: Record<string, string> = {};
-    if (!db.students.some((s) => s.id === sid)) details.studentId = 'Valid student is required';
+    if (!db.students.some((s) => s.id === sid && !s.deletedAt)) {
+      details.studentId = 'Valid student is required';
+    }
     if (!db.classrooms.some((c) => c.id === cid)) details.classroomId = 'Valid classroom is required';
     if (!date || typeof date !== 'string') details.date = 'Date (YYYY-MM-DD) is required';
     if (!VALID_ATTENDANCE.includes(st)) details.status = 'Invalid attendance status';
@@ -2328,15 +2687,37 @@ export function createApiRouter(): Router {
     }
 
     const cleanDate = date.trim();
+    const lock = checkPeriodLock(req, 'attendance', {date: cleanDate});
+    if (lock.locked) {
+      res.status(423).json({status: 423, error: 'Locked', message: lock.message});
+      return;
+    }
+
+    const pNum = periodNumber ? Number(periodNumber) : undefined;
+    const subId = subjectId ? Number(subjectId) : undefined;
     const existing = db.attendance.find(
-      (a) => a.studentId === sid && a.classroomId === cid && a.date === cleanDate,
+      (a) =>
+        a.studentId === sid &&
+        a.classroomId === cid &&
+        a.date === cleanDate &&
+        (a.periodNumber ?? undefined) === pNum,
     );
     if (existing) {
+      const prevStatus = existing.status;
       existing.status = st;
       existing.notes = String(notes || '');
-      existing.checkInTime = st === 'ABSENT' ? '-' : String(checkInTime || '08:15 AM');
-      existing.checkOutTime = st === 'ABSENT' ? '-' : String(checkOutTime || '03:15 PM');
+      existing.checkInTime = st === 'ABSENT' || st === 'EXCUSED' ? '-' : String(checkInTime || '08:15 AM');
+      existing.checkOutTime = st === 'ABSENT' || st === 'EXCUSED' ? '-' : String(checkOutTime || '03:15 PM');
       existing.recordedById = req.currentUser!.id;
+      if (prevStatus !== st) {
+        recordAudit(
+          req.currentUser,
+          'ATTENDANCE_OVERRIDDEN',
+          'Attendance',
+          existing.id,
+          `Changed attendance for student #${sid} on ${cleanDate} from ${prevStatus} to ${st}`,
+        );
+      }
       store.commit();
       res.json(enrichAttendance(existing));
       return;
@@ -2346,9 +2727,11 @@ export function createApiRouter(): Router {
       id: store.nextId(),
       studentId: sid,
       classroomId: cid,
+      subjectId: subId,
+      periodNumber: pNum,
       date: cleanDate,
-      checkInTime: st === 'ABSENT' ? '-' : String(checkInTime || '08:15 AM'),
-      checkOutTime: st === 'ABSENT' ? '-' : String(checkOutTime || '03:15 PM'),
+      checkInTime: st === 'ABSENT' || st === 'EXCUSED' ? '-' : String(checkInTime || '08:15 AM'),
+      checkOutTime: st === 'ABSENT' || st === 'EXCUSED' ? '-' : String(checkOutTime || '03:15 PM'),
       status: st,
       notes: String(notes || ''),
       recordedById: req.currentUser!.id,
@@ -2392,6 +2775,12 @@ export function createApiRouter(): Router {
         return;
       }
     }
+    const lock = checkPeriodLock(req, 'attendance', {date: record.date});
+    if (lock.locked) {
+      res.status(423).json({status: 423, error: 'Locked', message: lock.message});
+      return;
+    }
+    const prevStatus = record.status;
     const {date, checkInTime, checkOutTime, status, notes} = req.body ?? {};
     if (date) record.date = String(date);
     if (status && VALID_ATTENDANCE.includes(String(status).toUpperCase() as AttendanceStatus)) {
@@ -2400,6 +2789,13 @@ export function createApiRouter(): Router {
     if (checkInTime !== undefined) record.checkInTime = String(checkInTime);
     if (checkOutTime !== undefined) record.checkOutTime = String(checkOutTime);
     if (notes !== undefined) record.notes = String(notes);
+    recordAudit(
+      req.currentUser,
+      'ATTENDANCE_OVERRIDDEN',
+      'Attendance',
+      record.id,
+      `Updated attendance for student #${record.studentId} (${record.date}): ${prevStatus} -> ${record.status}`,
+    );
     store.commit();
     res.json(enrichAttendance(record));
   });
@@ -2412,8 +2808,8 @@ export function createApiRouter(): Router {
       sendNotFound(res, req.path, 'Attendance record not found');
       return;
     }
+    const record = db.attendance[idx];
     if (req.currentUser!.role === 'TEACHER') {
-      const record = db.attendance[idx];
       const teacher = findTeacherForUser(req.currentUser!);
       if (
         !teacher ||
@@ -2428,6 +2824,11 @@ export function createApiRouter(): Router {
         });
         return;
       }
+    }
+    const lock = checkPeriodLock(req, 'attendance', {date: record.date});
+    if (lock.locked) {
+      res.status(423).json({status: 423, error: 'Locked', message: lock.message});
+      return;
     }
     db.attendance.splice(idx, 1);
     store.commit();
@@ -2758,18 +3159,19 @@ export function createApiRouter(): Router {
         return;
       }
 
-      const {classroomId, date, records} = req.body ?? {};
+      const {classroomId, date, periodNumber, subjectId, records} = req.body ?? {};
       const cid = Number(classroomId);
       const cleanDate = typeof date === 'string' ? date.trim() : '';
 
-      if (!db.classrooms.some((c) => c.id === cid)) {
+      const classroom = db.classrooms.find((c) => c.id === cid);
+      if (!classroom) {
         sendValidationError(res, req.path, {classroomId: 'Valid classroom is required'});
         return;
       }
 
-      const teachesRoom = db.classroomSubjects.some(
-        (cs) => cs.classroomId === cid && cs.teacherId === teacher.id,
-      );
+      const teachesRoom =
+        db.classroomSubjects.some((cs) => cs.classroomId === cid && cs.teacherId === teacher.id) ||
+        classroom.homeroomTeacherId === teacher.id;
       if (!teachesRoom) {
         res.status(403).json({
           status: 403,
@@ -2781,6 +3183,12 @@ export function createApiRouter(): Router {
 
       if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
         sendValidationError(res, req.path, {date: 'Valid date (YYYY-MM-DD) is required'});
+        return;
+      }
+
+      const lock = checkPeriodLock(req, 'attendance', {date: cleanDate});
+      if (lock.locked) {
+        res.status(423).json({status: 423, error: 'Locked', message: lock.message});
         return;
       }
 
@@ -2815,21 +3223,36 @@ export function createApiRouter(): Router {
       let updatedCount = 0;
       let createdCount = 0;
       const savedRecords = [];
+      const pNum = periodNumber ? Number(periodNumber) : undefined;
+      const subId = subjectId ? Number(subjectId) : undefined;
 
       for (const item of records) {
         const sid = Number(item.studentId);
         const st = String(item.status).toUpperCase() as AttendanceStatus;
         const notes = typeof item.notes === 'string' ? item.notes.trim() : '';
 
-        // Enforce 1 record per student + classroom + date
         const existing = db.attendance.find(
-          (a) => a.studentId === sid && a.classroomId === cid && a.date === cleanDate,
+          (a) =>
+            a.studentId === sid &&
+            a.classroomId === cid &&
+            a.date === cleanDate &&
+            (a.periodNumber ?? undefined) === pNum,
         );
         if (existing) {
           existing.status = st;
           existing.notes = notes;
-          existing.checkInTime = st === 'ABSENT' ? '-' : existing.checkInTime === '-' ? '08:15 AM' : existing.checkInTime;
-          existing.checkOutTime = st === 'ABSENT' ? '-' : existing.checkOutTime === '-' ? '03:15 PM' : existing.checkOutTime;
+          existing.checkInTime =
+            st === 'ABSENT' || st === 'EXCUSED'
+              ? '-'
+              : existing.checkInTime === '-'
+                ? '08:15 AM'
+                : existing.checkInTime;
+          existing.checkOutTime =
+            st === 'ABSENT' || st === 'EXCUSED'
+              ? '-'
+              : existing.checkOutTime === '-'
+                ? '03:15 PM'
+                : existing.checkOutTime;
           existing.recordedById = req.currentUser!.id;
           updatedCount += 1;
           savedRecords.push(enrichAttendance(existing));
@@ -2838,9 +3261,12 @@ export function createApiRouter(): Router {
             id: store.nextId(),
             studentId: sid,
             classroomId: cid,
+            subjectId: subId,
+            periodNumber: pNum,
             date: cleanDate,
-            checkInTime: st === 'ABSENT' ? '-' : st === 'LATE' ? '08:35 AM' : '08:15 AM',
-            checkOutTime: st === 'ABSENT' ? '-' : '03:15 PM',
+            checkInTime:
+              st === 'ABSENT' || st === 'EXCUSED' ? '-' : st === 'LATE' ? '08:35 AM' : '08:15 AM',
+            checkOutTime: st === 'ABSENT' || st === 'EXCUSED' ? '-' : '03:15 PM',
             status: st,
             notes,
             recordedById: req.currentUser!.id,
@@ -2851,6 +3277,13 @@ export function createApiRouter(): Router {
         }
       }
 
+      recordAudit(
+        req.currentUser,
+        'ATTENDANCE_SAVED',
+        'Attendance',
+        cid,
+        `Saved roll call for ${classroom.name} on ${cleanDate}${pNum ? ` (P${pNum})` : ''} — ${createdCount} created, ${updatedCount} updated`,
+      );
       store.commit();
       res.json({updatedCount, createdCount, records: savedRecords});
     },
@@ -2931,7 +3364,8 @@ export function createApiRouter(): Router {
         return;
       }
 
-      const {classroomId, subjectId, assessmentName, term, gradedDate, records} = req.body ?? {};
+      const {classroomId, subjectId, assessmentName, term, periodId, gradedDate, records} =
+        req.body ?? {};
       const cid = Number(classroomId);
       const sid = Number(subjectId);
       const cleanAssessment = typeof assessmentName === 'string' ? assessmentName.trim() : '';
@@ -2945,6 +3379,25 @@ export function createApiRouter(): Router {
           error: 'Forbidden',
           message: 'You can only enter grades for classes and subjects assigned to you.',
         });
+        return;
+      }
+
+      const subjectObj = db.subjects.find((s) => s.id === sid);
+      const subjectMax = subjectObj?.maxScore && subjectObj.maxScore > 0 ? subjectObj.maxScore : 100;
+
+      const cleanTerm = typeof term === 'string' && term.trim() ? term.trim() : 'Semester 1';
+      const cleanDate =
+        typeof gradedDate === 'string' && gradedDate.trim()
+          ? gradedDate.trim()
+          : new Date().toISOString().slice(0, 10);
+
+      const lock = checkPeriodLock(req, 'grades', {
+        date: cleanDate,
+        term: cleanTerm,
+        periodId: periodId ? Number(periodId) : undefined,
+      });
+      if (lock.locked) {
+        res.status(423).json({status: 423, error: 'Locked', message: lock.message});
         return;
       }
 
@@ -2973,19 +3426,13 @@ export function createApiRouter(): Router {
           });
           return;
         }
-        if (!Number.isFinite(numScore) || numScore < 0 || numScore > 100) {
+        if (!Number.isFinite(numScore) || numScore < 0 || numScore > subjectMax) {
           sendValidationError(res, req.path, {
-            score: 'Every score must be between 0 and 100',
+            score: `Every score must be between 0 and ${subjectMax}`,
           });
           return;
         }
       }
-
-      const cleanTerm = typeof term === 'string' && term.trim() ? term.trim() : 'Fall 2026';
-      const cleanDate =
-        typeof gradedDate === 'string' && gradedDate.trim()
-          ? gradedDate.trim()
-          : new Date().toISOString().slice(0, 10);
 
       let updatedCount = 0;
       let createdCount = 0;
@@ -2995,22 +3442,30 @@ export function createApiRouter(): Router {
         const stId = Number(item.studentId);
         const numScore = Math.round(Number(item.score) * 10) / 10;
         const remarks = typeof item.remarks === 'string' ? item.remarks.trim() : '';
+        const competencyRating =
+          typeof item.competencyRating === 'string' ? item.competencyRating.trim() : undefined;
+        const conductRating =
+          typeof item.conductRating === 'string' ? item.conductRating.trim() : undefined;
 
         const existing = db.grades.find(
           (g) =>
             g.studentId === stId &&
             g.classroomId === cid &&
             g.subjectId === sid &&
-            g.assessmentName.toLowerCase() === cleanAssessment.toLowerCase(),
+            g.assessmentName.toLowerCase() === cleanAssessment.toLowerCase() &&
+            g.term.toLowerCase() === cleanTerm.toLowerCase(),
         );
 
         if (existing) {
           existing.score = numScore;
-          existing.maxScore = 100;
-          existing.letterGrade = computeLetterGrade(numScore, 100);
+          existing.maxScore = subjectMax;
+          existing.letterGrade = computeLetterGrade(numScore, subjectMax);
           existing.teacherId = teacher.id;
           existing.term = cleanTerm;
+          existing.periodId = periodId ? Number(periodId) : lock.period?.id;
           existing.gradedDate = cleanDate;
+          if (competencyRating !== undefined) existing.competencyRating = competencyRating;
+          if (conductRating !== undefined) existing.conductRating = conductRating;
           if (item.remarks !== undefined) existing.remarks = remarks;
           updatedCount += 1;
           savedRecords.push(enrichGrade(existing));
@@ -3021,11 +3476,14 @@ export function createApiRouter(): Router {
             classroomId: cid,
             subjectId: sid,
             teacherId: teacher.id,
+            periodId: periodId ? Number(periodId) : lock.period?.id,
             term: cleanTerm,
             assessmentName: cleanAssessment,
             score: numScore,
-            maxScore: 100,
-            letterGrade: computeLetterGrade(numScore, 100),
+            maxScore: subjectMax,
+            letterGrade: computeLetterGrade(numScore, subjectMax),
+            competencyRating,
+            conductRating,
             remarks,
             gradedDate: cleanDate,
           };
@@ -3035,6 +3493,13 @@ export function createApiRouter(): Router {
         }
       }
 
+      recordAudit(
+        req.currentUser,
+        'GRADE_SAVED',
+        'Grade',
+        `${cid}:${sid}`,
+        `Saved ${cleanAssessment} (${cleanTerm}) for ${subjectObj?.name || 'Subject'} — ${createdCount} created, ${updatedCount} updated`,
+      );
       store.commit();
       res.json({updatedCount, createdCount, records: savedRecords});
     },
@@ -3070,25 +3535,38 @@ export function createApiRouter(): Router {
       if (!ctx) return;
       const {db, student, enrollments} = ctx;
 
-      const enrolledClassrooms = enrollments.map((sc) => {
-        const cls = db.classrooms.find((c) => c.id === sc.classroomId);
-        return {
-          enrollmentId: sc.id,
-          classroomId: sc.classroomId,
-          classroomName: cls?.name ?? `Classroom #${sc.classroomId}`,
-          grade: cls?.grade ?? '',
-          academicYear: cls?.academicYear ?? '',
-          enrolledDate: sc.enrolledDate,
-          status: sc.status,
-        };
-      });
+      const enrolledClassrooms = enrollments
+        .map((sc) => {
+          const cls = db.classrooms.find((c) => c.id === sc.classroomId);
+          const homeroom = cls?.homeroomTeacherId
+            ? db.teachers.find((t) => t.id === cls.homeroomTeacherId)
+            : undefined;
+          return {
+            enrollmentId: sc.id,
+            classroomId: sc.classroomId,
+            classroomName: cls?.name ?? `Classroom #${sc.classroomId}`,
+            grade: cls?.grade ?? '',
+            educationLevel: cls?.educationLevel ?? inferEducationLevel(student.gradeLevel),
+            stream: cls?.stream ?? 'GENERAL',
+            academicYear: cls?.academicYear ?? '',
+            homeroomTeacherName: homeroom?.fullName ?? 'Unassigned',
+            enrolledDate: sc.enrolledDate,
+            status: sc.status,
+          };
+        })
+        .sort((a, b) => b.academicYear.localeCompare(a.academicYear));
 
-      const primaryEnrollment = enrolledClassrooms.find((e) => e.status === 'ENROLLED') || enrolledClassrooms[0];
+      const primaryEnrollment =
+        enrolledClassrooms.find((e) => e.status === 'ENROLLED') || enrolledClassrooms[0];
 
       res.json({
         ...student,
         classroomId: primaryEnrollment?.classroomId ?? null,
         classroomName: primaryEnrollment?.classroomName ?? 'Not enrolled',
+        homeroomTeacherName: primaryEnrollment?.homeroomTeacherName ?? 'Unassigned',
+        educationLevel:
+          primaryEnrollment?.educationLevel ?? inferEducationLevel(student.gradeLevel),
+        stream: primaryEnrollment?.stream ?? 'GENERAL',
         enrolledClassrooms,
       });
     },
@@ -3104,16 +3582,27 @@ export function createApiRouter(): Router {
       const {db, student, enrolledClassroomIds} = ctx;
 
       const month = typeof req.query.month === 'string' ? req.query.month.trim() : '';
+      const period = typeof req.query.period === 'string' ? req.query.period.trim().toUpperCase() : '';
       if (month && !/^\d{4}-\d{2}$/.test(month)) {
         sendValidationError(res, req.path, {month: 'Month must use YYYY-MM format'});
         return;
       }
+
+      const periodObj =
+        period === 'SEMESTER_1'
+          ? db.gradingPeriods.find((p) => p.type === 'SEMESTER_1')
+          : period === 'SEMESTER_2'
+            ? db.gradingPeriods.find((p) => p.type === 'SEMESTER_2')
+            : undefined;
 
       const rows = db.attendance
         .filter((a) => {
           if (a.studentId !== student.id) return false;
           if (!enrolledClassroomIds.has(a.classroomId)) return false;
           if (month && !a.date.startsWith(month)) return false;
+          if (periodObj && (a.date < periodObj.startDate || a.date > periodObj.endDate)) {
+            return false;
+          }
           return true;
         })
         .sort((a, b) => b.date.localeCompare(a.date))
@@ -3133,15 +3622,26 @@ export function createApiRouter(): Router {
       const {db, student, enrolledClassroomIds} = ctx;
 
       const month = typeof req.query.month === 'string' ? req.query.month.trim() : '';
+      const period = typeof req.query.period === 'string' ? req.query.period.trim().toUpperCase() : '';
       if (month && !/^\d{4}-\d{2}$/.test(month)) {
         sendValidationError(res, req.path, {month: 'Month must use YYYY-MM format'});
         return;
       }
 
+      const periodObj =
+        period === 'SEMESTER_1'
+          ? db.gradingPeriods.find((p) => p.type === 'SEMESTER_1')
+          : period === 'SEMESTER_2'
+            ? db.gradingPeriods.find((p) => p.type === 'SEMESTER_2')
+            : undefined;
+
       const rows = db.attendance.filter((a) => {
         if (a.studentId !== student.id) return false;
         if (!enrolledClassroomIds.has(a.classroomId)) return false;
         if (month && !a.date.startsWith(month)) return false;
+        if (periodObj && (a.date < periodObj.startDate || a.date > periodObj.endDate)) {
+          return false;
+        }
         return true;
       });
 
@@ -3155,6 +3655,7 @@ export function createApiRouter(): Router {
 
       res.json({
         month: month || null,
+        period: period || null,
         total,
         present,
         late,
@@ -3189,10 +3690,30 @@ export function createApiRouter(): Router {
   // ========================
   const dashboardStatsHandler = (_req: import('express').Request, res: import('express').Response) => {
     const db = store.getState();
-    const activeStudents = db.students.filter((s) => s.status === 'ACTIVE').length;
-    const activeTeachers = db.teachers.filter((t) => t.status === 'ACTIVE').length;
+    const today = new Date().toISOString().slice(0, 10);
+    const nonDeletedStudents = db.students.filter((s) => !s.deletedAt);
+    const nonDeletedTeachers = db.teachers.filter((t) => !t.deletedAt);
+    const activeStudentList = nonDeletedStudents.filter((s) => s.status === 'ACTIVE');
+    const activeStudents = activeStudentList.length;
+    const activeTeachers = nonDeletedTeachers.filter((t) => t.status === 'ACTIVE').length;
     const activeEnrollments = db.studentClasses.filter((sc) => sc.status === 'ENROLLED').length;
     const totalCapacity = db.classrooms.reduce((sum, c) => sum + (c.capacity || 0), 0);
+
+    const studentsByLevel = {
+      PRIMARY: 0,
+      LOWER_SECONDARY: 0,
+      UPPER_SECONDARY: 0,
+    };
+    const studentsByGender = {
+      MALE: 0,
+      FEMALE: 0,
+    };
+    for (const s of activeStudentList) {
+      const lvl = inferEducationLevel(s.gradeLevel);
+      studentsByLevel[lvl] += 1;
+      if (s.gender === 'FEMALE') studentsByGender.FEMALE += 1;
+      else studentsByGender.MALE += 1;
+    }
 
     const present = db.attendance.filter((a) => a.status === 'PRESENT').length;
     const late = db.attendance.filter((a) => a.status === 'LATE').length;
@@ -3200,6 +3721,16 @@ export function createApiRouter(): Router {
     const excused = db.attendance.filter((a) => a.status === 'EXCUSED').length;
     const totalAtt = db.attendance.length;
     const attendanceRate = totalAtt > 0 ? Math.round(((present + late) / totalAtt) * 1000) / 10 : 100;
+
+    const todayAtt = db.attendance.filter((a) => a.date === today);
+    const todayAttRate =
+      todayAtt.length > 0
+        ? Math.round(
+            (todayAtt.filter((a) => a.status === 'PRESENT' || a.status === 'LATE').length /
+              todayAtt.length) *
+              1000,
+          ) / 10
+        : attendanceRate;
 
     const classroomOccupancy = db.classrooms.map((c) => {
       const enrolled = db.studentClasses.filter(
@@ -3212,6 +3743,8 @@ export function createApiRouter(): Router {
         id: c.id,
         name: c.name,
         grade: c.grade,
+        educationLevel: c.educationLevel,
+        stream: c.stream,
         roomNumber: c.roomNumber,
         homeroomTeacherName: teacher?.fullName ?? 'Unassigned',
         enrolled,
@@ -3219,10 +3752,57 @@ export function createApiRouter(): Router {
       };
     });
 
+    // Pending operational alerts: classrooms with enrolled students missing today's attendance,
+    // and class-subject pairs with unsubmitted grades.
+    const pendingAlerts: Array<{
+      type: 'MISSING_ATTENDANCE' | 'UNSUBMITTED_GRADES';
+      classroomId: number;
+      classroomName: string;
+      subjectName?: string;
+      message: string;
+    }> = [];
+
+    for (const c of db.classrooms) {
+      const enrolledCount = db.studentClasses.filter(
+        (sc) => sc.classroomId === c.id && sc.status === 'ENROLLED',
+      ).length;
+      if (enrolledCount === 0) continue;
+      const hasTodayAtt = db.attendance.some((a) => a.classroomId === c.id && a.date === today);
+      if (!hasTodayAtt) {
+        pendingAlerts.push({
+          type: 'MISSING_ATTENDANCE',
+          classroomId: c.id,
+          classroomName: c.name,
+          message: `Daily attendance for ${c.name} has not been submitted today (${today}).`,
+        });
+      }
+    }
+
+    for (const cs of db.classroomSubjects) {
+      const c = db.classrooms.find((r) => r.id === cs.classroomId);
+      const s = db.subjects.find((sub) => sub.id === cs.subjectId);
+      const enrolledCount = db.studentClasses.filter(
+        (sc) => sc.classroomId === cs.classroomId && sc.status === 'ENROLLED',
+      ).length;
+      if (!c || !s || enrolledCount === 0) continue;
+      const hasGrades = db.grades.some(
+        (g) => g.classroomId === cs.classroomId && g.subjectId === cs.subjectId,
+      );
+      if (!hasGrades) {
+        pendingAlerts.push({
+          type: 'UNSUBMITTED_GRADES',
+          classroomId: c.id,
+          classroomName: c.name,
+          subjectName: s.name,
+          message: `${c.name} · ${s.name} has no submitted grades yet for the current term.`,
+        });
+      }
+    }
+
     res.json({
-      totalStudents: db.students.length,
+      totalStudents: nonDeletedStudents.length,
       activeStudents,
-      totalTeachers: db.teachers.length,
+      totalTeachers: nonDeletedTeachers.length,
       activeTeachers,
       totalSubjects: db.subjects.length,
       totalClassrooms: db.classrooms.length,
@@ -3230,6 +3810,10 @@ export function createApiRouter(): Router {
       activeEnrollments,
       totalCapacity,
       totalUsers: db.users.length,
+      studentsByLevel,
+      studentsByGender,
+      todayAttendanceRate: todayAttRate,
+      pendingAlerts,
       attendanceSummary: {
         present,
         late,
@@ -3244,6 +3828,8 @@ export function createApiRouter(): Router {
 
   router.get('/dashboard/stats', requireAuth, requireRole('ADMIN'), dashboardStatsHandler);
   router.get('/admin/dashboard/stats', requireAuth, requireRole('ADMIN'), dashboardStatsHandler);
+
+  registerK12Routes(router);
 
   return router;
 }

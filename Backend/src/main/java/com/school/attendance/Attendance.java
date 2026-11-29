@@ -19,6 +19,12 @@ public class Attendance extends BaseEntity {
     @Column(name = "classroom_id", nullable = false)
     private Long classroomId;
 
+    @Column(name = "subject_id")
+    private Long subjectId;
+
+    @Column(name = "period_number")
+    private Integer periodNumber;
+
     @Column(nullable = false)
     private String date;
 
@@ -32,4 +38,7 @@ public class Attendance extends BaseEntity {
     private String status;
 
     private String notes;
+
+    @Column(name = "recorded_by_id")
+    private Long recordedById;
 }

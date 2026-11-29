@@ -5,7 +5,10 @@ import {
   Award,
   BookOpen,
   CalendarCheck,
+  CalendarClock,
   ChevronRight,
+  ClipboardList,
+  FolderOpen,
   School,
   Search,
   Users,
@@ -16,7 +19,12 @@ import {Button} from '@/src/components/ui/Button';
 import {EmptyState} from '@/src/components/ui/EmptyState';
 import {Table, type TableColumn} from '@/src/components/ui/Table';
 import {TableSkeleton} from '@/src/components/ui/TableSkeleton';
-import {cn, formatIsoDate} from '@/src/lib/utils';
+import {
+  cn,
+  formatEducationLevelLabel,
+  formatIsoDate,
+  formatStreamLabel,
+} from '@/src/lib/utils';
 import type {TeacherClassSummary, TeacherStudentRosterItem} from '@/src/types';
 
 export function MyClassesPage() {
@@ -150,16 +158,32 @@ export function MyClassesPage() {
             </div>
           </div>
 
-          <div className="relative w-full sm:w-64">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              aria-label="Search my classes"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search classroom or subject..."
-              className="w-full pl-8 pr-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4F5DF5]"
-            />
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              to="/teacher/timetable"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg whitespace-nowrap shrink-0"
+            >
+              <CalendarClock className="w-3.5 h-3.5 text-[#4F5DF5]" />
+              Timetable
+            </Link>
+            <Link
+              to="/teacher/materials"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg whitespace-nowrap shrink-0"
+            >
+              <FolderOpen className="w-3.5 h-3.5 text-[#4F5DF5]" />
+              Materials
+            </Link>
+            <div className="relative w-full sm:w-56">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                aria-label="Search my classes"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search classroom or subject..."
+                className="w-full pl-8 pr-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4F5DF5]"
+              />
+            </div>
           </div>
         </div>
 
@@ -204,6 +228,23 @@ export function MyClassesPage() {
                         <span className="font-display font-semibold text-sm text-slate-900">
                           {cls.classroomName}
                         </span>
+                        {cls.isHomeroom ? (
+                          <span className="text-[11px] font-semibold text-[#4F5DF5]">
+                            Homeroom
+                          </span>
+                        ) : null}
+                        <span className="text-xs text-slate-400">·</span>
+                        <span className="text-xs text-slate-600">
+                          {formatEducationLevelLabel(cls.educationLevel)}
+                        </span>
+                        {cls.stream && cls.stream !== 'GENERAL' ? (
+                          <>
+                            <span className="text-xs text-slate-400">·</span>
+                            <span className="text-xs text-slate-600">
+                              {formatStreamLabel(cls.stream)}
+                            </span>
+                          </>
+                        ) : null}
                         <span className="text-xs text-slate-400">·</span>
                         <span className="text-xs text-slate-600 tabular-nums">
                           {cls.academicYear}
@@ -230,6 +271,18 @@ export function MyClassesPage() {
                   </button>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {cls.isHomeroom ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() =>
+                          navigate(`/teacher/homeroom?classroomId=${cls.classroomId}`)
+                        }
+                      >
+                        <ClipboardList className="w-3.5 h-3.5 text-[#4F5DF5]" />
+                        Homeroom
+                      </Button>
+                    ) : null}
                     <Button
                       variant="secondary"
                       size="sm"
@@ -287,8 +340,9 @@ export function MyClassesPage() {
                   {selectedClass.classroomName} — Student Roster
                 </h3>
                 <p className="text-xs text-slate-500">
-                  {selectedClass.academicYear} · {roster.length} enrolled{' '}
-                  {roster.length === 1 ? 'student' : 'students'}
+                  {selectedClass.academicYear} · {formatEducationLevelLabel(selectedClass.educationLevel)} ·{' '}
+                  {selectedClass.attendanceMode === 'PER_PERIOD' ? 'Per-period attendance' : 'Daily attendance'} ·{' '}
+                  {roster.length} enrolled {roster.length === 1 ? 'student' : 'students'}
                 </p>
               </div>
             </div>

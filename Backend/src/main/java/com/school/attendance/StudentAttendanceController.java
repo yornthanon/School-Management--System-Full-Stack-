@@ -1,6 +1,8 @@
 package com.school.attendance;
 
 import com.school.common.CurrentUser;
+import com.school.common.exceptions.ResourceNotFoundException;
+import com.school.student.Student;
 import com.school.student.StudentService;
 import com.school.user.User;
 import com.school.user.UserRepository;
@@ -23,32 +25,38 @@ public class StudentAttendanceController {
     private final StudentService studentService;
     private final UserRepository userRepository;
 
-    public StudentAttendanceController(AttendanceService attendanceService,
-                                       StudentService studentService,
-                                       UserRepository userRepository) {
+    public StudentAttendanceController(
+            AttendanceService attendanceService,
+            StudentService studentService,
+            UserRepository userRepository
+    ) {
         this.attendanceService = attendanceService;
         this.studentService = studentService;
         this.userRepository = userRepository;
     }
 
     @GetMapping
-    public ResponseEntity<List<Attendance>> getMyAttendance(
-            @RequestParam(required = false) String month) {
-        Long studentId = resolveStudentId();
-        return ResponseEntity.ok(attendanceService.findStudentAttendance(studentId, month));
+    public ResponseEntity<List<Map<String, Object>>> getMyAttendance(
+            @RequestParam(required = false) String month,
+            @RequestParam(required = false) String period
+    ) {
+        Student student = resolveStudent();
+        return ResponseEntity.ok(attendanceService.findStudentAttendanceEnriched(student.getId(), month, period));
     }
 
     @GetMapping("/summary")
     public ResponseEntity<Map<String, Object>> getMyAttendanceSummary(
-            @RequestParam(required = false) String month) {
-        Long studentId = resolveStudentId();
-        return ResponseEntity.ok(attendanceService.summarizeStudentAttendance(studentId, month));
+            @RequestParam(required = false) String month,
+            @RequestParam(required = false) String period
+    ) {
+        Student student = resolveStudent();
+        return ResponseEntity.ok(attendanceService.summarizeStudentAttendance(student.getId(), month, period));
     }
 
-    private Long resolveStudentId() {
+    private Student resolveStudent() {
         String username = CurrentUser.getUsername();
-        User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new IllegalArgumentException("Authenticated user not found"));
-        return studentService.findIdByUserId(user.getId());
+        User user = userRepository.findByUsernameIgnoreCase(username)
+                .orElseThrow(() -> new ResourceNotFoundException("Authenticated user not found"));
+        return studentService.resolveForUser(user);
     }
 }

@@ -19,7 +19,16 @@ public class Classroom extends BaseEntity {
     @Column(nullable = false)
     private String grade;
 
+    @Column(name = "education_level", nullable = false)
+    private String educationLevel = "UPPER_SECONDARY";
+
     @Column(nullable = false)
+    private String stream = "GENERAL";
+
+    @Column(name = "attendance_mode", nullable = false)
+    private String attendanceMode = "DAILY";
+
+    @Column(name = "academic_year", nullable = false)
     private String academicYear;
 
     @Column(name = "room_number")
@@ -27,4 +36,7 @@ public class Classroom extends BaseEntity {
 
     @Column(nullable = false)
     private Integer capacity = 30;
+
+    @Column(name = "homeroom_teacher_id")
+    private Long homeroomTeacherId;
 }

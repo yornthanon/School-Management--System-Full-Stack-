@@ -1,7 +1,9 @@
 package com.school.subject;
 
+import com.school.common.exceptions.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.util.List;
 import java.util.Optional;
 
@@ -23,23 +25,99 @@ public class SubjectService {
         return subjectRepository.findById(id);
     }
 
+    public long count() {
+        return subjectRepository.count();
+    }
+
     @Transactional
     public Subject create(Subject subject) {
+        if (subject.getCode() == null || subject.getCode().isBlank()) {
+            throw new IllegalArgumentException("Subject code is required");
+        }
+        if (subject.getName() == null || subject.getName().isBlank()) {
+            throw new IllegalArgumentException("Subject name is required");
+        }
+        String cleanCode = subject.getCode().trim().toUpperCase();
+        if (subjectRepository.existsByCodeIgnoreCase(cleanCode)) {
+            throw new IllegalArgumentException("Subject code already exists");
+        }
+        subject.setCode(cleanCode);
+        subject.setName(subject.getName().trim());
+        subject.setDepartment(subject.getDepartment() != null && !subject.getDepartment().isBlank()
+                ? subject.getDepartment().trim()
+                : "General");
+        subject.setEducationLevel(subject.getEducationLevel() != null && !subject.getEducationLevel().isBlank()
+                ? subject.getEducationLevel().trim().toUpperCase()
+                : "ALL");
+        subject.setGradeRange(subject.getGradeRange() != null && !subject.getGradeRange().isBlank()
+                ? subject.getGradeRange().trim()
+                : "1-12");
+        if (subject.getCredits() == null || subject.getCredits() <= 0) {
+            subject.setCredits(3);
+        }
+        if (subject.getMaxScore() == null || subject.getMaxScore() <= 0) {
+            subject.setMaxScore(100.0);
+        }
+        if (subject.getPassingThreshold() == null || subject.getPassingThreshold() < 0) {
+            subject.setPassingThreshold(50.0);
+        }
+        if (subject.getWeight() == null || subject.getWeight() <= 0) {
+            subject.setWeight(1.0);
+        }
+        if (subject.getDescription() == null) {
+            subject.setDescription("");
+        }
         return subjectRepository.save(subject);
     }
 
     @Transactional
     public Subject update(Long id, Subject subjectDetails) {
         Subject subject = subjectRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Subject not found: " + id));
-        subject.setCode(subjectDetails.getCode());
-        subject.setName(subjectDetails.getName());
-        subject.setDepartment(subjectDetails.getDepartment());
+                .orElseThrow(() -> new ResourceNotFoundException("Subject not found: " + id));
+        if (subjectDetails.getCode() != null && !subjectDetails.getCode().isBlank()) {
+            String cleanCode = subjectDetails.getCode().trim().toUpperCase();
+            subjectRepository.findByCodeIgnoreCase(cleanCode)
+                    .filter(other -> !other.getId().equals(id))
+                    .ifPresent(other -> {
+                        throw new IllegalArgumentException("Subject code already exists");
+                    });
+            subject.setCode(cleanCode);
+        }
+        if (subjectDetails.getName() != null && !subjectDetails.getName().isBlank()) {
+            subject.setName(subjectDetails.getName().trim());
+        }
+        if (subjectDetails.getDepartment() != null && !subjectDetails.getDepartment().isBlank()) {
+            subject.setDepartment(subjectDetails.getDepartment().trim());
+        }
+        if (subjectDetails.getEducationLevel() != null && !subjectDetails.getEducationLevel().isBlank()) {
+            subject.setEducationLevel(subjectDetails.getEducationLevel().trim().toUpperCase());
+        }
+        if (subjectDetails.getGradeRange() != null && !subjectDetails.getGradeRange().isBlank()) {
+            subject.setGradeRange(subjectDetails.getGradeRange().trim());
+        }
+        if (subjectDetails.getCredits() != null && subjectDetails.getCredits() > 0) {
+            subject.setCredits(subjectDetails.getCredits());
+        }
+        if (subjectDetails.getMaxScore() != null && subjectDetails.getMaxScore() > 0) {
+            subject.setMaxScore(subjectDetails.getMaxScore());
+        }
+        if (subjectDetails.getPassingThreshold() != null && subjectDetails.getPassingThreshold() >= 0) {
+            subject.setPassingThreshold(subjectDetails.getPassingThreshold());
+        }
+        if (subjectDetails.getWeight() != null && subjectDetails.getWeight() > 0) {
+            subject.setWeight(subjectDetails.getWeight());
+        }
+        if (subjectDetails.getDescription() != null) {
+            subject.setDescription(subjectDetails.getDescription().trim());
+        }
         return subjectRepository.save(subject);
     }
 
     @Transactional
     public void delete(Long id) {
+        if (!subjectRepository.existsById(id)) {
+            throw new ResourceNotFoundException("Subject not found: " + id);
+        }
         subjectRepository.deleteById(id);
     }
 }

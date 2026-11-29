@@ -25,6 +25,9 @@ public class Grade extends BaseEntity {
     @Column(name = "teacher_id")
     private Long teacherId;
 
+    @Column(name = "period_id")
+    private Long periodId;
+
     @Column(nullable = false)
     private String term;
 
@@ -39,6 +42,12 @@ public class Grade extends BaseEntity {
 
     @Column(name = "letter_grade")
     private String letterGrade;
+
+    @Column(name = "competency_rating")
+    private String competencyRating;
+
+    @Column(name = "conduct_rating")
+    private String conductRating;
 
     private String remarks;
 

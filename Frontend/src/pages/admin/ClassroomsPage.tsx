@@ -19,11 +19,24 @@ import {Table, type TableColumn} from '@/src/components/ui/Table';
 import {TableSkeleton} from '@/src/components/ui/TableSkeleton';
 import {calculateOccupancyRate} from '@/src/lib/adminStats';
 import {parseApiError} from '@/src/lib/errorParser';
-import type {Classroom, ClassroomSubject} from '@/src/types';
+import {formatEducationLevelLabel, formatStreamLabel} from '@/src/lib/utils';
+import type {Classroom, ClassroomSubject, EducationLevel} from '@/src/types';
+
+const ALL_GRADES = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
+
+function inferLevel(grade: string): EducationLevel {
+  const num = Number.parseInt(grade, 10);
+  if (num >= 1 && num <= 6) return 'PRIMARY';
+  if (num >= 7 && num <= 9) return 'LOWER_SECONDARY';
+  return 'UPPER_SECONDARY';
+}
 
 const classroomSchema = z.object({
   name: z.string().min(2, 'Classroom name is required'),
   grade: z.string().min(1, 'Grade is required'),
+  educationLevel: z.enum(['PRIMARY', 'LOWER_SECONDARY', 'UPPER_SECONDARY']),
+  stream: z.enum(['GENERAL', 'SCIENCE', 'SOCIAL_SCIENCE']),
+  attendanceMode: z.enum(['DAILY', 'PER_PERIOD']),
   academicYear: z.string().min(4, 'Academic year is required'),
   roomNumber: z.string().min(1, 'Room number is required'),
   capacity: z.number().min(1, 'Capacity must be at least 1').max(100),
@@ -56,7 +69,7 @@ export function ClassroomsPage() {
     queryFn: () =>
       classroomsApi.list({
         page,
-        size: 12,
+        size: 16,
         search: search || undefined,
         grade: gradeFilter || undefined,
         sort: 'name,asc',
@@ -83,6 +96,9 @@ export function ClassroomsPage() {
     defaultValues: {
       name: '',
       grade: '10',
+      educationLevel: 'UPPER_SECONDARY',
+      stream: 'GENERAL',
+      attendanceMode: 'PER_PERIOD',
       academicYear: '2026-2027',
       roomNumber: 'Room 101',
       capacity: 30,
@@ -172,6 +188,9 @@ export function ClassroomsPage() {
     form.reset({
       name: '',
       grade: '10',
+      educationLevel: 'UPPER_SECONDARY',
+      stream: 'GENERAL',
+      attendanceMode: 'PER_PERIOD',
       academicYear: '2026-2027',
       roomNumber: 'Room 101',
       capacity: 30,
@@ -185,6 +204,9 @@ export function ClassroomsPage() {
     form.reset({
       name: c.name,
       grade: c.grade,
+      educationLevel: c.educationLevel ?? inferLevel(c.grade),
+      stream: c.stream ?? 'GENERAL',
+      attendanceMode: c.attendanceMode ?? 'DAILY',
       academicYear: c.academicYear,
       roomNumber: c.roomNumber,
       capacity: c.capacity,
@@ -197,34 +219,45 @@ export function ClassroomsPage() {
     {
       key: 'name',
       header: 'Classroom',
-      cellClassName: 'font-medium text-slate-900',
       render: (cls) => (
-        <Link
-          to={`/admin/classrooms/${cls.id}`}
-          className="inline-flex items-center gap-1.5 text-slate-900 hover:text-[#4F5DF5] font-medium transition-colors"
-        >
-          <span>{cls.name}</span>
-          <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-        </Link>
+        <div>
+          <Link
+            to={`/admin/classrooms/${cls.id}`}
+            className="inline-flex items-center gap-1.5 text-slate-900 hover:text-[#4F5DF5] font-medium transition-colors"
+          >
+            <span>{cls.name}</span>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+          </Link>
+          <div className="text-xs text-slate-500">
+            {formatEducationLevelLabel(cls.educationLevel ?? inferLevel(cls.grade))} ·{' '}
+            {formatStreamLabel(cls.stream)}
+          </div>
+        </div>
       ),
     },
     {
       key: 'grade',
       header: 'Grade',
-      cellClassName: 'text-slate-600 tabular-nums',
+      cellClassName: 'text-slate-600 tabular-nums whitespace-nowrap',
       render: (cls) => `Grade ${cls.grade}`,
     },
     {
       key: 'academicYear',
       header: 'Academic Year',
-      cellClassName: 'text-slate-600 tabular-nums',
+      cellClassName: 'text-slate-600 tabular-nums whitespace-nowrap',
       render: (cls) => cls.academicYear,
     },
     {
       key: 'roomNumber',
-      header: 'Room',
-      cellClassName: 'text-slate-600',
-      render: (cls) => cls.roomNumber,
+      header: 'Room / Mode',
+      render: (cls) => (
+        <div className="text-xs">
+          <div className="text-slate-800 font-medium">{cls.roomNumber}</div>
+          <div className="text-slate-400">
+            {cls.attendanceMode === 'PER_PERIOD' ? 'Per-period roll call' : 'Daily roll call'}
+          </div>
+        </div>
+      ),
     },
     {
       key: 'homeroomTeacherName',
@@ -338,9 +371,11 @@ export function ClassroomsPage() {
               <School className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="font-display font-semibold text-sm text-slate-900">Classrooms</h2>
+              <h2 className="font-display font-semibold text-sm text-slate-900">
+                K–12 Classrooms &amp; Streams
+              </h2>
               <p className="text-xs text-slate-500 tabular-nums">
-                {classroomsPage?.totalElements ?? 0} active classrooms
+                {classroomsPage?.totalElements ?? 0} classrooms (Grades 1–12)
               </p>
             </div>
           </div>
@@ -355,8 +390,8 @@ export function ClassroomsPage() {
               }}
               className="px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4F5DF5]"
             >
-              <option value="">All grades</option>
-              {['9', '10', '11', '12'].map((g) => (
+              <option value="">All grades (1–12)</option>
+              {ALL_GRADES.map((g) => (
                 <option key={g} value={g}>
                   Grade {g}
                 </option>
@@ -391,7 +426,7 @@ export function ClassroomsPage() {
           <EmptyState
             icon={School}
             title="No classrooms found"
-            description="Create classrooms to organize grade cohorts and schedules."
+            description="Create classrooms across Primary, Lower Secondary, and Upper Secondary tracks."
             actionLabel="Add Classroom"
             onAction={openCreate}
           />
@@ -402,7 +437,7 @@ export function ClassroomsPage() {
               page={classroomsPage?.number ?? 0}
               totalPages={classroomsPage?.totalPages ?? 1}
               totalElements={classroomsPage?.totalElements ?? 0}
-              size={classroomsPage?.size ?? 12}
+              size={classroomsPage?.size ?? 16}
               onPageChange={setPage}
             />
           </>
@@ -418,10 +453,10 @@ export function ClassroomsPage() {
             </div>
             <div>
               <h2 className="font-display font-semibold text-sm text-slate-900">
-                Classroom Subject Schedule
+                Classroom Subject Assignments
               </h2>
               <p className="text-xs text-slate-500">
-                Assigned subjects, instructors, and weekly meeting times
+                Assigned subjects, teachers, and meeting times
               </p>
             </div>
           </div>
@@ -467,16 +502,43 @@ export function ClassroomsPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
               label="Classroom Name"
-              placeholder="Grade 10-A"
+              placeholder="Grade 11-Science"
               error={form.formState.errors.name?.message}
               {...form.register('name')}
             />
-            <Select label="Grade" {...form.register('grade')}>
-              {['9', '10', '11', '12'].map((g) => (
+            <Select
+              label="Grade (1–12)"
+              value={form.watch('grade')}
+              onChange={(e) => {
+                const g = e.target.value;
+                form.setValue('grade', g);
+                const lvl = inferLevel(g);
+                form.setValue('educationLevel', lvl);
+                form.setValue('attendanceMode', lvl === 'UPPER_SECONDARY' ? 'PER_PERIOD' : 'DAILY');
+              }}
+            >
+              {ALL_GRADES.map((g) => (
                 <option key={g} value={g}>
                   Grade {g}
                 </option>
               ))}
+            </Select>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <Select label="Education Level" {...form.register('educationLevel')}>
+              <option value="PRIMARY">Primary (1–6)</option>
+              <option value="LOWER_SECONDARY">Lower Secondary (7–9)</option>
+              <option value="UPPER_SECONDARY">Upper Secondary (10–12)</option>
+            </Select>
+            <Select label="Academic Stream" {...form.register('stream')}>
+              <option value="GENERAL">General</option>
+              <option value="SCIENCE">Science Track</option>
+              <option value="SOCIAL_SCIENCE">Social Science Track</option>
+            </Select>
+            <Select label="Attendance Mode" {...form.register('attendanceMode')}>
+              <option value="DAILY">Daily Roll Call</option>
+              <option value="PER_PERIOD">Per-Period Roll Call</option>
             </Select>
           </div>
 
@@ -536,7 +598,7 @@ export function ClassroomsPage() {
             <option value="">Select classroom</option>
             {classrooms.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name}
+                {c.name} ({c.academicYear})
               </option>
             ))}
           </Select>

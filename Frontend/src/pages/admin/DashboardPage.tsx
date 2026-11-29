@@ -2,9 +2,9 @@ import {useMemo, useState} from 'react';
 import {Link} from 'react-router-dom';
 import {useQuery} from '@tanstack/react-query';
 import {
+  AlertTriangle,
   ArrowRight,
   ArrowUpDown,
-  BookOpen,
   Calendar,
   CalendarCheck,
   Download,
@@ -39,7 +39,12 @@ import {
   buildWeeklyAttendanceSeries,
   calculateOccupancyRate,
 } from '@/src/lib/adminStats';
-import {exportToCsv, formatIsoDate, todayIsoDate} from '@/src/lib/utils';
+import {
+  exportToCsv,
+  formatEducationLevelLabel,
+  formatIsoDate,
+  todayIsoDate,
+} from '@/src/lib/utils';
 import type {Attendance} from '@/src/types';
 
 export function DashboardPage() {
@@ -134,6 +139,14 @@ export function DashboardPage() {
 
   const classrooms = classroomsPage?.content || [];
   const rows = attendancePage?.content || [];
+  const levelCounts = stats?.studentsByLevel ?? {PRIMARY: 0, LOWER_SECONDARY: 0, UPPER_SECONDARY: 0};
+  const genderCounts = stats?.studentsByGender ?? {MALE: 0, FEMALE: 0};
+  const totalLevelStudents = Math.max(
+    1,
+    levelCounts.PRIMARY + levelCounts.LOWER_SECONDARY + levelCounts.UPPER_SECONDARY,
+  );
+  const totalGenderStudents = Math.max(1, genderCounts.MALE + genderCounts.FEMALE);
+  const pendingAlerts = stats?.pendingAlerts ?? [];
 
   const columns: TableColumn<Attendance>[] = [
     {
@@ -239,7 +252,10 @@ export function DashboardPage() {
 
       {/* Top 4-Column Admin KPI Metric Row */}
       {statsLoading ? (
-        <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4" aria-label="Loading statistics">
+        <section
+          className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"
+          aria-label="Loading statistics"
+        >
           {[1, 2, 3, 4].map((item) => (
             <div
               key={item}
@@ -254,28 +270,28 @@ export function DashboardPage() {
       ) : (
         <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           <StatCard
-            title="Students"
-            value={stats?.totalStudents ?? 0}
+            title="Active Students"
+            value={stats?.activeStudents ?? 0}
             icon={GraduationCap}
-            delta={`${stats?.activeStudents ?? 0} active`}
+            delta={`${stats?.totalStudents ?? 0} total`}
             deltaTone="positive"
-            context="enrolled roster"
+            context="Grades 1–12"
           />
           <StatCard
-            title="Teachers"
-            value={stats?.totalTeachers ?? 0}
+            title="Faculty"
+            value={stats?.activeTeachers ?? 0}
             icon={UserCheck}
-            delta={`${stats?.activeTeachers ?? 0} active`}
+            delta={`${stats?.totalTeachers ?? 0} total`}
             deltaTone="neutral"
-            context="faculty members"
+            context={`${stats?.totalSubjects ?? 0} subjects`}
           />
           <StatCard
-            title="Subjects"
-            value={stats?.totalSubjects ?? 0}
-            icon={BookOpen}
-            delta="Curriculum"
-            deltaTone="neutral"
-            context="active courses"
+            title="Attendance Rate"
+            value={`${stats?.todayAttendanceRate ?? stats?.attendanceSummary.rate ?? 100}%`}
+            icon={CalendarCheck}
+            delta={`${stats?.attendanceSummary.rate ?? 100}% term`}
+            deltaTone="positive"
+            context="across active classes"
           />
           <StatCard
             title="Classrooms"
@@ -287,6 +303,121 @@ export function DashboardPage() {
           />
         </section>
       )}
+
+      {/* K-12 Student Demographics & Pending Operational Alerts */}
+      <section className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div className="bg-white border border-slate-200/80 rounded-xl p-5 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display font-semibold text-sm text-slate-900">
+                Enrollment by Education Level
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">Active students across Grades 1–12</p>
+            </div>
+            <Link
+              to="/admin/students"
+              className="text-xs font-medium text-[#4F5DF5] hover:underline whitespace-nowrap shrink-0"
+            >
+              Roster
+            </Link>
+          </div>
+
+          <div className="space-y-3">
+            {[
+              {key: 'PRIMARY', label: 'Primary (1–6)', count: levelCounts.PRIMARY},
+              {key: 'LOWER_SECONDARY', label: 'Lower Secondary (7–9)', count: levelCounts.LOWER_SECONDARY},
+              {key: 'UPPER_SECONDARY', label: 'Upper Secondary (10–12)', count: levelCounts.UPPER_SECONDARY},
+            ].map((item) => {
+              const pct = Math.round((item.count / totalLevelStudents) * 100);
+              return (
+                <div key={item.key} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-700 font-medium">{item.label}</span>
+                    <span className="font-mono text-slate-600 tabular-nums">
+                      {item.count} ({pct}%)
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-[#4F5DF5] rounded-full"
+                      style={{width: `${pct}%`}}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+            <span className="text-slate-500">Gender distribution</span>
+            <span className="font-mono text-slate-700 tabular-nums">
+              Female {genderCounts.FEMALE} ({Math.round((genderCounts.FEMALE / totalGenderStudents) * 100)}%) · Male{' '}
+              {genderCounts.MALE} ({Math.round((genderCounts.MALE / totalGenderStudents) * 100)}%)
+            </span>
+          </div>
+        </div>
+
+        <div className="lg:col-span-2 bg-white border border-slate-200/80 rounded-xl p-5 flex flex-col">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-600" />
+              <h2 className="font-display font-semibold text-sm text-slate-900">
+                Pending Operational Alerts
+              </h2>
+            </div>
+            <div className="flex items-center gap-3 text-xs">
+              <Link
+                to="/admin/academic"
+                className="font-medium text-[#4F5DF5] hover:underline whitespace-nowrap"
+              >
+                Period Locks &amp; Promotion
+              </Link>
+              <Link
+                to="/admin/audit-logs"
+                className="font-medium text-slate-600 hover:text-slate-900 whitespace-nowrap"
+              >
+                Audit Logs
+              </Link>
+            </div>
+          </div>
+
+          {pendingAlerts.length === 0 ? (
+            <p className="py-6 text-center text-xs text-slate-500">
+              All active classes have attendance recorded today and subject grade submissions in progress.
+            </p>
+          ) : (
+            <div className="divide-y divide-slate-100 max-h-52 overflow-y-auto">
+              {pendingAlerts.slice(0, 8).map((alert, idx) => (
+                <div
+                  key={`${alert.type}-${alert.classroomId}-${idx}`}
+                  className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                >
+                  <div className="min-w-0">
+                    <span
+                      className={
+                        alert.type === 'MISSING_ATTENDANCE'
+                          ? 'font-medium text-amber-700 mr-2'
+                          : 'font-medium text-slate-700 mr-2'
+                      }
+                    >
+                      {alert.type === 'MISSING_ATTENDANCE'
+                        ? 'Missing Daily Attendance'
+                        : 'Unsubmitted Grades'}
+                    </span>
+                    <span className="text-slate-600">{alert.message}</span>
+                  </div>
+                  <Link
+                    to={`/admin/classrooms/${alert.classroomId}`}
+                    className="text-[#4F5DF5] font-medium hover:underline whitespace-nowrap shrink-0"
+                  >
+                    Inspect
+                  </Link>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
 
       {/* Classroom Occupancy + Weekly Attendance Trend */}
       <section className="grid grid-cols-1 lg:grid-cols-3 gap-5">
@@ -377,7 +508,7 @@ export function DashboardPage() {
                 No classrooms configured yet.
               </p>
             ) : (
-              (stats?.classroomOccupancy || []).slice(0, 5).map((cls) => {
+              (stats?.classroomOccupancy || []).slice(0, 6).map((cls) => {
                 const pct = calculateOccupancyRate(cls.enrolled, cls.capacity);
                 return (
                   <div key={cls.id} className="py-3 first:pt-0 last:pb-0">
@@ -394,7 +525,8 @@ export function DashboardPage() {
                       />
                     </div>
                     <p className="mt-1 text-[11px] text-slate-500 truncate">
-                      {cls.roomNumber} · {cls.homeroomTeacherName}
+                      {formatEducationLevelLabel(cls.educationLevel)} · {cls.roomNumber} ·{' '}
+                      {cls.homeroomTeacherName}
                     </p>
                   </div>
                 );
@@ -417,11 +549,7 @@ export function DashboardPage() {
               </h2>
             </div>
 
-            <Button
-              variant="primary"
-              onClick={handleDownloadCsv}
-              disabled={rows.length === 0}
-            >
+            <Button variant="primary" onClick={handleDownloadCsv} disabled={rows.length === 0}>
               <Download className="w-3.5 h-3.5" />
               Download data
             </Button>

@@ -10,19 +10,79 @@ async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';
 
   app.set('trust proxy', 1);
-  app.use(express.json({limit: '1mb'}));
 
-  app.use('/api', createApiRouter());
+  const springApiUrl = process.env.SPRING_API_URL?.trim();
+  if (springApiUrl) {
+    const targetBase = new URL(springApiUrl.replace(/\/+$/, ''));
+    app.use('/api', express.raw({type: '*/*', limit: '1mb'}), async (req, res) => {
+      try {
+        const targetUrl = new URL(req.originalUrl, targetBase);
+        const headers = new Headers();
+        for (const [key, value] of Object.entries(req.headers)) {
+          if (!value) continue;
+          const lower = key.toLowerCase();
+          if (lower === 'host' || lower === 'connection' || lower === 'content-length') continue;
+          headers.set(key, Array.isArray(value) ? value.join(', ') : value);
+        }
+
+        const method = req.method.toUpperCase();
+        const hasBody = method !== 'GET' && method !== 'HEAD';
+        const body =
+          hasBody && Buffer.isBuffer(req.body) && req.body.length > 0
+            ? new Uint8Array(req.body)
+            : undefined;
+
+        const upstream = await fetch(targetUrl, {
+          method,
+          headers,
+          body,
+          redirect: 'manual',
+        });
+
+        res.status(upstream.status);
+        upstream.headers.forEach((value, key) => {
+          const lower = key.toLowerCase();
+          if (
+            lower === 'transfer-encoding' ||
+            lower === 'content-encoding' ||
+            lower === 'content-length' ||
+            lower === 'set-cookie'
+          ) {
+            return;
+          }
+          res.setHeader(key, value);
+        });
+        const setCookies = upstream.headers.getSetCookie?.() ?? [];
+        if (setCookies.length > 0) {
+          res.setHeader('set-cookie', setCookies);
+        }
+
+        const buf = Buffer.from(await upstream.arrayBuffer());
+        res.send(buf);
+      } catch (err) {
+        res.status(502).json({
+          status: 502,
+          error: 'Bad Gateway',
+          message: `Failed to reach Spring Boot backend at ${targetBase.origin}`,
+          detail: err instanceof Error ? err.message : 'Unknown upstream error',
+        });
+      }
+    });
+  } else {
+    app.use(express.json({limit: '1mb'}));
+    app.use('/api', createApiRouter());
+  }
 
   if (!isProd) {
     const {createServer: createViteServer} = await import('vite');
     const vite = await createViteServer({
+      root: import.meta.dirname,
       server: {middlewareMode: true},
       appType: 'spa',
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path.resolve(process.cwd(), 'dist');
+    const distDir = path.resolve(import.meta.dirname, 'dist');
     app.use(express.static(distDir));
     app.get('*', (_req, res) => {
       const indexFile = path.join(distDir, 'index.html');

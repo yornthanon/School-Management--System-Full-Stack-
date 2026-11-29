@@ -37,17 +37,27 @@ interface WorkspaceShellProps {
 
 function resolvePageTitle(pathname: string): string {
   if (pathname.includes('/admin/dashboard')) return km.pageTitles.adminDashboard;
+  if (pathname.includes('/admin/academic')) return km.pageTitles.adminAcademic;
   if (pathname.includes('/admin/subjects')) return km.pageTitles.adminSubjects;
   if (pathname.includes('/admin/teachers')) return km.pageTitles.adminTeachers;
   if (pathname.includes('/admin/students')) return km.pageTitles.adminStudents;
   if (pathname.includes('/admin/classrooms/')) return km.pageTitles.adminClassroomDetail;
   if (pathname.includes('/admin/classrooms')) return km.pageTitles.adminClassrooms;
   if (pathname.includes('/admin/enrollment')) return km.pageTitles.adminEnrollment;
+  if (pathname.includes('/admin/timetable')) return km.pageTitles.adminTimetable;
+  if (pathname.includes('/admin/audit-logs')) return km.pageTitles.adminAuditLogs;
   if (pathname.includes('/teacher/classes')) return km.pageTitles.teacherClasses;
   if (pathname.includes('/teacher/attendance')) return km.pageTitles.teacherAttendance;
   if (pathname.includes('/teacher/grades')) return km.pageTitles.teacherGrades;
+  if (pathname.includes('/teacher/homeroom')) return km.pageTitles.teacherHomeroom;
+  if (pathname.includes('/teacher/timetable')) return km.pageTitles.teacherTimetable;
+  if (pathname.includes('/teacher/materials')) return km.pageTitles.teacherMaterials;
   if (pathname.includes('/student/attendance')) return km.pageTitles.studentAttendance;
   if (pathname.includes('/student/grades')) return km.pageTitles.studentGrades;
+  if (pathname.includes('/student/timetable')) return km.pageTitles.studentTimetable;
+  if (pathname.includes('/student/materials')) return km.pageTitles.studentMaterials;
+  if (pathname.includes('/announcements')) return km.pageTitles.announcements;
+  if (pathname.includes('/profile')) return km.pageTitles.profile;
   return km.pageTitles.fallback;
 }
 
@@ -107,11 +117,11 @@ export function WorkspaceShell({
   const secondaryLine = user?.email || user?.username || '';
 
   return (
-    <div className="min-h-screen bg-[#F7F8FA] text-slate-900 flex">
+    <div className="min-h-screen bg-[#F7F8FA] text-slate-900 flex print:bg-white">
       {/* Desktop Sidebar */}
       <aside
         className={cn(
-          'hidden lg:flex flex-col bg-white border-r border-slate-200/80 shrink-0 transition-all duration-200 sticky top-0 h-screen',
+          'hidden lg:flex flex-col bg-white border-r border-slate-200/80 shrink-0 transition-all duration-200 sticky top-0 h-screen print:hidden',
           collapsed ? 'w-[72px]' : 'w-[260px]',
         )}
       >
@@ -196,7 +206,7 @@ export function WorkspaceShell({
 
       {/* Mobile Drawer */}
       {mobileOpen ? (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
+        <div className="fixed inset-0 z-50 lg:hidden flex print:hidden">
           <div
             className="fixed inset-0 bg-slate-900/40"
             onClick={() => setMobileOpen(false)}
@@ -259,7 +269,7 @@ export function WorkspaceShell({
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-16 bg-white border-b border-slate-200/80 px-4 sm:px-6 flex items-center justify-between gap-6 sticky top-0 z-30">
+        <header className="h-16 bg-white border-b border-slate-200/80 px-4 sm:px-6 flex items-center justify-between gap-6 sticky top-0 z-30 print:hidden">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -361,7 +371,9 @@ export function WorkspaceShell({
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">{children}</main>
+        <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto print:p-0 print:max-w-none">
+          {children}
+        </main>
       </div>
 
       <Modal

@@ -3,7 +3,7 @@ import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {useForm} from 'react-hook-form';
 import {z} from 'zod';
 import {zodResolver} from '@hookform/resolvers/zod';
-import {Pencil, Plus, Search, Trash2, UserCheck} from 'lucide-react';
+import {Pencil, Plus, Search, Trash2, Upload, UserCheck} from 'lucide-react';
 import {toast} from 'sonner';
 import {teachersApi} from '@/src/api/teachers';
 import {Avatar} from '@/src/components/ui/Avatar';
@@ -17,7 +17,7 @@ import {StatusText} from '@/src/components/ui/StatusText';
 import {Table, type TableColumn} from '@/src/components/ui/Table';
 import {TableSkeleton} from '@/src/components/ui/TableSkeleton';
 import {parseApiError} from '@/src/lib/errorParser';
-import {formatIsoDate, todayIsoDate} from '@/src/lib/utils';
+import {downloadTextFile, formatIsoDate, parseCsvRows, todayIsoDate} from '@/src/lib/utils';
 import type {Teacher} from '@/src/types';
 
 const teacherSchema = z
@@ -27,6 +27,8 @@ const teacherSchema = z
     email: z.string().email('Valid email is required'),
     subject: z.string().min(2, 'Primary subject is required'),
     department: z.string().min(2, 'Department is required'),
+    qualifications: z.string().optional(),
+    specialization: z.string().optional(),
     phone: z.string().optional(),
     hireDate: z.string().min(1, 'Hire date is required'),
     status: z.enum(['ACTIVE', 'ON_LEAVE']),
@@ -45,11 +47,20 @@ const teacherSchema = z
 
 type TeacherFormValues = z.infer<typeof teacherSchema>;
 
+const TEACHER_CSV_TEMPLATE =
+  'fullName,email,username,subject,department,qualifications,specialization,phone,hireDate,status\nVannak Meas,vannak.meas@school.local,vannak.meas,Physics,STEM,M.Sc. Physics,Upper Secondary Mechanics,012-400-881,2026-09-01,ACTIVE\n';
+
 export function TeachersPage() {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(0);
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [csvText, setCsvText] = useState('');
+  const [importResult, setImportResult] = useState<{
+    createdCount: number;
+    errors: Array<{row: number; message: string}>;
+  } | null>(null);
   const [editing, setEditing] = useState<Teacher | null>(null);
   const [deleting, setDeleting] = useState<Teacher | null>(null);
 
@@ -72,6 +83,8 @@ export function TeachersPage() {
       email: '',
       subject: '',
       department: 'STEM',
+      qualifications: 'B.Ed.',
+      specialization: '',
       phone: '',
       hireDate: todayIsoDate(),
       status: 'ACTIVE',
@@ -104,16 +117,35 @@ export function TeachersPage() {
     },
   });
 
+  const importMutation = useMutation({
+    mutationFn: (rowsToImport: Array<Record<string, string>>) =>
+      teachersApi.importCsvRows(rowsToImport),
+    onSuccess: (res) => {
+      setImportResult({createdCount: res.createdCount, errors: res.errors});
+      if (res.createdCount > 0) {
+        toast.success(`Imported ${res.createdCount} teacher(s)`);
+        queryClient.invalidateQueries({queryKey: ['teachers']});
+        queryClient.invalidateQueries({queryKey: ['admin', 'dashboard']});
+      }
+      if (res.errors.length > 0) {
+        toast.warning(`${res.errors.length} row(s) had validation errors`);
+      }
+    },
+    onError: (err) => {
+      toast.error(parseApiError(err, 'Bulk import failed').message);
+    },
+  });
+
   const deleteMutation = useMutation({
     mutationFn: (id: number) => teachersApi.remove(id),
     onSuccess: () => {
-      toast.success('Teacher deleted');
+      toast.success('Teacher archived (historical records preserved)');
       queryClient.invalidateQueries({queryKey: ['teachers']});
       queryClient.invalidateQueries({queryKey: ['admin', 'dashboard']});
       setDeleting(null);
     },
     onError: (err) => {
-      toast.error(parseApiError(err, 'Failed to delete teacher').message);
+      toast.error(parseApiError(err, 'Failed to archive teacher').message);
     },
   });
 
@@ -125,6 +157,8 @@ export function TeachersPage() {
       email: '',
       subject: '',
       department: 'STEM',
+      qualifications: 'B.Ed.',
+      specialization: '',
       phone: '',
       hireDate: todayIsoDate(),
       status: 'ACTIVE',
@@ -142,6 +176,8 @@ export function TeachersPage() {
       email: t.email,
       subject: t.subject,
       department: t.department,
+      qualifications: t.qualifications || 'B.Ed.',
+      specialization: t.specialization || '',
       phone: t.phone || '',
       hireDate: t.hireDate || todayIsoDate(),
       status: t.status,
@@ -149,6 +185,15 @@ export function TeachersPage() {
       password: '',
     });
     setModalOpen(true);
+  };
+
+  const handleRunImport = () => {
+    const parsed = parseCsvRows(csvText);
+    if (parsed.length === 0) {
+      toast.error('Paste CSV data with a header row and at least one teacher row');
+      return;
+    }
+    importMutation.mutate(parsed);
   };
 
   const rows = data?.content || [];
@@ -175,9 +220,16 @@ export function TeachersPage() {
     },
     {
       key: 'subject',
-      header: 'Subject',
-      cellClassName: 'font-medium text-slate-700',
-      render: (teacher) => teacher.subject,
+      header: 'Subject & Specialization',
+      render: (teacher) => (
+        <div>
+          <div className="font-medium text-slate-800">{teacher.subject}</div>
+          <div className="text-xs text-slate-500">
+            {teacher.qualifications || 'B.Ed.'}
+            {teacher.specialization ? ` · ${teacher.specialization}` : ''}
+          </div>
+        </div>
+      ),
     },
     {
       key: 'department',
@@ -213,7 +265,7 @@ export function TeachersPage() {
           <button
             type="button"
             onClick={() => setDeleting(teacher)}
-            aria-label={`Delete ${teacher.fullName}`}
+            aria-label={`Archive ${teacher.fullName}`}
             className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
           >
             <Trash2 className="w-3.5 h-3.5" />
@@ -239,8 +291,8 @@ export function TeachersPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <div className="relative w-56">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative w-52">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
@@ -254,6 +306,18 @@ export function TeachersPage() {
                 className="w-full pl-8 pr-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4F5DF5]"
               />
             </div>
+
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setImportResult(null);
+                setCsvText('');
+                setImportOpen(true);
+              }}
+            >
+              <Upload className="w-3.5 h-3.5" />
+              Import CSV
+            </Button>
 
             <Button onClick={openCreate}>
               <Plus className="w-3.5 h-3.5" />
@@ -316,7 +380,7 @@ export function TeachersPage() {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title={editing ? 'Edit Teacher' : 'Add Teacher'}
-        description="Manage faculty assignments, contact emails, and active teaching status."
+        description="Manage faculty credentials, qualifications, specialization, and teaching status."
       >
         <form
           onSubmit={form.handleSubmit((vals) => saveMutation.mutate(vals))}
@@ -353,8 +417,21 @@ export function TeachersPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
+              label="Qualifications"
+              placeholder="M.Ed. Mathematics"
+              {...form.register('qualifications')}
+            />
+            <Input
+              label="Specialization"
+              placeholder="Upper Secondary Calculus"
+              {...form.register('specialization')}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Input
               label="Phone"
-              placeholder="+1 (555) 210-4400"
+              placeholder="012 345 678"
               error={form.formState.errors.phone?.message}
               {...form.register('phone')}
             />
@@ -412,12 +489,78 @@ export function TeachersPage() {
         </form>
       </Modal>
 
+      <Modal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        title="Bulk Import Teachers (CSV)"
+        description="Upload a CSV file or paste rows matching the faculty template."
+      >
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = () => setCsvText(String(reader.result || ''));
+                reader.readAsText(file);
+              }}
+              className="text-xs text-slate-600"
+            />
+            <button
+              type="button"
+              onClick={() => downloadTextFile('teachers-template.csv', TEACHER_CSV_TEMPLATE)}
+              className="text-xs font-medium text-[#4F5DF5] hover:underline"
+            >
+              Download CSV template
+            </button>
+          </div>
+
+          <textarea
+            rows={7}
+            value={csvText}
+            onChange={(e) => setCsvText(e.target.value)}
+            placeholder={TEACHER_CSV_TEMPLATE}
+            className="w-full px-3 py-2 font-mono text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4F5DF5]"
+          />
+
+          {importResult ? (
+            <div className="border border-slate-200 rounded-lg p-3 text-xs space-y-1.5 bg-slate-50">
+              <p className="font-semibold text-slate-900">
+                Created {importResult.createdCount} teacher(s) · {importResult.errors.length} error(s)
+              </p>
+              {importResult.errors.map((err, i) => (
+                <p key={i} className="text-red-700">
+                  Row {err.row}: {err.message}
+                </p>
+              ))}
+            </div>
+          ) : null}
+
+          <div className="flex items-center justify-end gap-3">
+            <Button variant="secondary" size="md" onClick={() => setImportOpen(false)}>
+              Close
+            </Button>
+            <Button
+              size="md"
+              onClick={handleRunImport}
+              isLoading={importMutation.isPending}
+              disabled={!csvText.trim()}
+            >
+              Import Teachers
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
       <ConfirmDialog
         open={Boolean(deleting)}
         onClose={() => setDeleting(null)}
         onConfirm={() => deleting && deleteMutation.mutate(deleting.id)}
-        title="Delete Teacher"
-        message={`Remove ${deleting?.fullName} from the faculty roster?`}
+        title="Archive Teacher"
+        message={`Archive ${deleting?.fullName}? Historical grade entries and class schedules will be preserved, while active login access will be deactivated.`}
         isLoading={deleteMutation.isPending}
       />
     </div>

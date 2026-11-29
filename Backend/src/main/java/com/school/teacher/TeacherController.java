@@ -1,15 +1,19 @@
 package com.school.teacher;
 
+import com.school.common.PageResponse;
+import com.school.common.PaginationUtils;
+import lombok.Data;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 @RestController
-@RequestMapping("/api/admin/teachers")
-@PreAuthorize("hasRole('ADMIN')")
+@RequestMapping({"/api/teachers", "/api/admin/teachers"})
 public class TeacherController {
 
     private final TeacherService teacherService;
@@ -19,8 +23,40 @@ public class TeacherController {
     }
 
     @GetMapping
-    public ResponseEntity<List<Teacher>> findAll() {
-        return ResponseEntity.ok(teacherService.findAll());
+    public ResponseEntity<PageResponse<Teacher>> findAll(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String sort,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) String subject
+    ) {
+        String cleanSubject = subject != null ? subject.trim().toLowerCase() : "";
+        String cleanSearch = search != null ? search.trim().toLowerCase() : "";
+
+        List<Teacher> filtered = teacherService.findAll().stream()
+                .filter(t -> cleanSubject.isEmpty() || t.getSubject().toLowerCase().contains(cleanSubject))
+                .filter(t -> cleanSearch.isEmpty()
+                        || t.getFullName().toLowerCase().contains(cleanSearch)
+                        || t.getEmail().toLowerCase().contains(cleanSearch)
+                        || t.getSubject().toLowerCase().contains(cleanSearch)
+                        || t.getTeacherCode().toLowerCase().contains(cleanSearch))
+                .toList();
+
+        return ResponseEntity.ok(PaginationUtils.paginateAndSort(
+                filtered,
+                page,
+                size,
+                sort,
+                Map.<String, Function<Teacher, Comparable<?>>>of(
+                        "id", Teacher::getId,
+                        "teacherCode", Teacher::getTeacherCode,
+                        "fullName", Teacher::getFullName,
+                        "email", Teacher::getEmail,
+                        "subject", Teacher::getSubject,
+                        "department", Teacher::getDepartment,
+                        "status", Teacher::getStatus
+                )
+        ));
     }
 
     @GetMapping("/count")
@@ -36,18 +72,35 @@ public class TeacherController {
     }
 
     @PostMapping
-    public ResponseEntity<Teacher> create(@RequestBody Teacher teacher) {
-        return ResponseEntity.ok(teacherService.create(teacher));
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Teacher> create(@RequestBody TeacherService.TeacherPayload payload) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(teacherService.create(payload));
+    }
+
+    @PostMapping("/import")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> bulkImport(@RequestBody ImportTeachersRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(teacherService.bulkImport(request.getRows()));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Teacher> update(@PathVariable Long id, @RequestBody Teacher teacher) {
-        return ResponseEntity.ok(teacherService.update(id, teacher));
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Teacher> update(
+            @PathVariable Long id,
+            @RequestBody TeacherService.TeacherPayload payload
+    ) {
+        return ResponseEntity.ok(teacherService.update(id, payload));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, String>> delete(@PathVariable Long id) {
         teacherService.delete(id);
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.ok(Map.of("message", "Teacher archived"));
+    }
+
+    @Data
+    public static class ImportTeachersRequest {
+        private List<TeacherService.TeacherPayload> rows;
     }
 }

@@ -8,4 +8,7 @@ import java.util.List;
 @Repository
 public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
     List<Enrollment> findByStudentId(Long studentId);
+    List<Enrollment> findByClassroomId(Long classroomId);
+    void deleteByStudentId(Long studentId);
+    void deleteByClassroomId(Long classroomId);
 }

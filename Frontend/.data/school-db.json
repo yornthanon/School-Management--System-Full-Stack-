@@ -1,5 +1,5 @@
 {
-  "nextId": 204,
+  "nextId": 402,
   "users": [
     {
       "id": 202,
@@ -36,69 +36,195 @@
       "updatedAt": "2026-11-29T02:57:07.581Z"
     }
   ],
-  "subjects": [
+  "students": [
     {
       "id": 1,
-      "code": "MATH-301",
-      "name": "Mathematics",
-      "department": "STEM",
-      "credits": 4,
-      "description": "Algebra II, Trigonometry, and Analytical Geometry",
-      "createdAt": "2026-08-15T08:00:00Z"
+      "studentCode": "S120",
+      "username": "liam.carter",
+      "fullName": "Liam Carter",
+      "email": "liam.carter@student.scholara.edu",
+      "gradeLevel": "10",
+      "guardianName": "Daniel Carter",
+      "guardianPhone": "+1 (555) 340-1020",
+      "dateOfBirth": "2010-04-12",
+      "status": "ACTIVE",
+      "avatarIndex": 2,
+      "createdAt": "2026-08-20T08:00:00Z",
+      "userId": 9997,
+      "gender": "MALE",
+      "admissionDate": "2026-08-20",
+      "deletedAt": null
     },
     {
       "id": 2,
-      "code": "PHYS-204",
-      "name": "Physics",
-      "department": "Science",
-      "credits": 4,
-      "description": "Classical Mechanics, Waves, and Electromagnetism",
-      "createdAt": "2026-08-15T08:00:00Z"
+      "studentCode": "S119",
+      "username": "sophia.lee",
+      "fullName": "Sophia Lee",
+      "email": "sophia.lee@student.scholara.edu",
+      "gradeLevel": "10",
+      "guardianName": "Grace Lee",
+      "guardianPhone": "+1 (555) 340-1021",
+      "dateOfBirth": "2010-07-19",
+      "status": "ACTIVE",
+      "avatarIndex": 3,
+      "createdAt": "2026-08-20T08:00:00Z",
+      "gender": "FEMALE",
+      "admissionDate": "2026-08-20",
+      "deletedAt": null
     },
     {
       "id": 3,
-      "code": "ENG-210",
-      "name": "English Literature",
-      "department": "Humanities",
-      "credits": 3,
-      "description": "Critical Composition and Modern World Literature",
-      "createdAt": "2026-08-15T08:00:00Z"
+      "studentCode": "S118",
+      "username": "michael.tan",
+      "fullName": "Michael Tan",
+      "email": "michael.tan@student.scholara.edu",
+      "gradeLevel": "10",
+      "guardianName": "Richard Tan",
+      "guardianPhone": "+1 (555) 340-1022",
+      "dateOfBirth": "2010-09-02",
+      "status": "ACTIVE",
+      "avatarIndex": 2,
+      "createdAt": "2026-08-20T08:00:00Z",
+      "gender": "MALE",
+      "admissionDate": "2026-08-20",
+      "deletedAt": null
     },
     {
       "id": 4,
-      "code": "CS-320",
-      "name": "Computer Science",
-      "department": "STEM",
-      "credits": 4,
-      "description": "Algorithms, Data Structures, and Web Engineering",
-      "createdAt": "2026-08-15T08:00:00Z"
+      "studentCode": "S117",
+      "username": "alice.morgan",
+      "fullName": "Alice Morgan",
+      "email": "alice.morgan@student.scholara.edu",
+      "gradeLevel": "10",
+      "guardianName": "Laura Morgan",
+      "guardianPhone": "+1 (555) 340-1023",
+      "dateOfBirth": "2010-11-28",
+      "status": "ACTIVE",
+      "avatarIndex": 3,
+      "createdAt": "2026-08-20T08:00:00Z",
+      "gender": "FEMALE",
+      "admissionDate": "2026-08-20",
+      "deletedAt": null
     },
     {
       "id": 5,
-      "code": "BIO-202",
-      "name": "Biology",
-      "department": "Science",
-      "credits": 4,
-      "description": "Cellular Biology, Genetics, and Ecology",
-      "createdAt": "2026-08-15T08:00:00Z"
+      "studentCode": "S116",
+      "username": "noah.brooks",
+      "fullName": "Noah Brooks",
+      "email": "noah.brooks@student.scholara.edu",
+      "gradeLevel": "11",
+      "guardianName": "Karen Brooks",
+      "guardianPhone": "+1 (555) 340-1024",
+      "dateOfBirth": "2009-02-14",
+      "status": "ACTIVE",
+      "avatarIndex": 2,
+      "createdAt": "2026-08-20T08:00:00Z",
+      "gender": "MALE",
+      "admissionDate": "2026-08-20",
+      "deletedAt": null
     },
     {
       "id": 6,
-      "code": "HIST-105",
-      "name": "World History",
-      "department": "Humanities",
-      "credits": 3,
-      "description": "Modern Global History and Civic Institutions",
-      "createdAt": "2026-08-15T08:00:00Z"
+      "studentCode": "S115",
+      "username": "emma.brown",
+      "fullName": "Emma Brown",
+      "email": "emma.brown@student.scholara.edu",
+      "gradeLevel": "11",
+      "guardianName": "Thomas Brown",
+      "guardianPhone": "+1 (555) 340-1025",
+      "dateOfBirth": "2009-06-05",
+      "status": "ACTIVE",
+      "avatarIndex": 3,
+      "createdAt": "2026-08-20T08:00:00Z",
+      "gender": "FEMALE",
+      "admissionDate": "2026-08-20",
+      "deletedAt": null
     },
     {
-      "id": 204,
-      "code": "CHEM-201",
-      "name": "Chemistry",
-      "department": "Science",
-      "credits": 4,
-      "description": "Inorganic and Organic Foundations",
-      "createdAt": "2026-11-29T02:24:44.927Z"
+      "id": 7,
+      "studentCode": "S114",
+      "username": "david.bowen",
+      "fullName": "David Bowen",
+      "email": "david.bowen@student.scholara.edu",
+      "gradeLevel": "11",
+      "guardianName": "Helen Bowen",
+      "guardianPhone": "+1 (555) 340-1026",
+      "dateOfBirth": "2009-08-21",
+      "status": "ACTIVE",
+      "avatarIndex": 2,
+      "createdAt": "2026-08-20T08:00:00Z",
+      "gender": "MALE",
+      "admissionDate": "2026-08-20",
+      "deletedAt": null
+    },
+    {
+      "id": 8,
+      "studentCode": "S113",
+      "username": "rachel.amanda",
+      "fullName": "Rachel Amanda",
+      "email": "rachel.amanda@student.scholara.edu",
+      "gradeLevel": "12",
+      "guardianName": "Steven Amanda",
+      "guardianPhone": "+1 (555) 340-1027",
+      "dateOfBirth": "2008-03-11",
+      "status": "ACTIVE",
+      "avatarIndex": 3,
+      "createdAt": "2026-08-20T08:00:00Z",
+      "gender": "FEMALE",
+      "admissionDate": "2026-08-20",
+      "deletedAt": null
+    },
+    {
+      "id": 9,
+      "studentCode": "S112",
+      "username": "chris.johnson",
+      "fullName": "Chris Johnson",
+      "email": "chris.johnson@student.scholara.edu",
+      "gradeLevel": "12",
+      "guardianName": "Patricia Johnson",
+      "guardianPhone": "+1 (555) 340-1028",
+      "dateOfBirth": "2008-12-03",
+      "status": "ACTIVE",
+      "avatarIndex": 2,
+      "createdAt": "2026-08-20T08:00:00Z",
+      "gender": "MALE",
+      "admissionDate": "2026-08-20",
+      "deletedAt": null
+    },
+    {
+      "id": 10,
+      "studentCode": "S111",
+      "username": "olivia.clark",
+      "fullName": "Olivia Clark",
+      "email": "olivia.clark@student.scholara.edu",
+      "gradeLevel": "10",
+      "guardianName": "Arthur Clark",
+      "guardianPhone": "+1 (555) 340-1029",
+      "dateOfBirth": "2010-05-16",
+      "status": "ACTIVE",
+      "avatarIndex": 3,
+      "createdAt": "2026-08-20T08:00:00Z",
+      "gender": "FEMALE",
+      "admissionDate": "2026-08-20",
+      "deletedAt": null
+    },
+    {
+      "id": 203,
+      "userId": 202,
+      "studentCode": "S323",
+      "username": "yornthanon",
+      "fullName": "Yorn Thanon",
+      "email": "ccbzxx@gmail.com",
+      "gradeLevel": "10",
+      "guardianName": "",
+      "guardianPhone": "",
+      "dateOfBirth": "2010-01-01",
+      "status": "ACTIVE",
+      "avatarIndex": 2,
+      "createdAt": "2026-11-29T02:24:36.544Z",
+      "gender": "MALE",
+      "admissionDate": "2026-11-29",
+      "deletedAt": null
     }
   ],
   "teachers": [
@@ -115,7 +241,10 @@
       "status": "ACTIVE",
       "avatarIndex": 1,
       "createdAt": "2026-08-15T08:00:00Z",
-      "userId": 9998
+      "userId": 9998,
+      "qualifications": "B.Ed. / Subject Specialist",
+      "specialization": "Mathematics",
+      "deletedAt": null
     },
     {
       "id": 2,
@@ -129,7 +258,10 @@
       "hireDate": "2020-09-01",
       "status": "ACTIVE",
       "avatarIndex": 2,
-      "createdAt": "2026-08-15T08:00:00Z"
+      "createdAt": "2026-08-15T08:00:00Z",
+      "qualifications": "B.Ed. / Subject Specialist",
+      "specialization": "Physics",
+      "deletedAt": null
     },
     {
       "id": 3,
@@ -143,7 +275,10 @@
       "hireDate": "2022-01-10",
       "status": "ACTIVE",
       "avatarIndex": 1,
-      "createdAt": "2026-08-15T08:00:00Z"
+      "createdAt": "2026-08-15T08:00:00Z",
+      "qualifications": "B.Ed. / Subject Specialist",
+      "specialization": "English Literature",
+      "deletedAt": null
     },
     {
       "id": 4,
@@ -157,7 +292,10 @@
       "hireDate": "2023-08-14",
       "status": "ACTIVE",
       "avatarIndex": 2,
-      "createdAt": "2026-08-15T08:00:00Z"
+      "createdAt": "2026-08-15T08:00:00Z",
+      "qualifications": "B.Ed. / Subject Specialist",
+      "specialization": "Computer Science",
+      "deletedAt": null
     },
     {
       "id": 5,
@@ -171,207 +309,10 @@
       "hireDate": "2019-08-20",
       "status": "ACTIVE",
       "avatarIndex": 1,
-      "createdAt": "2026-08-15T08:00:00Z"
-    }
-  ],
-  "classrooms": [
-    {
-      "id": 1,
-      "name": "Grade 10-A",
-      "grade": "10",
-      "academicYear": "2026-2027",
-      "roomNumber": "Room 204",
-      "capacity": 30,
-      "homeroomTeacherId": 1,
-      "createdAt": "2026-08-15T08:00:00Z"
-    },
-    {
-      "id": 2,
-      "name": "Grade 10-B",
-      "grade": "10",
-      "academicYear": "2026-2027",
-      "roomNumber": "Room 206",
-      "capacity": 30,
-      "homeroomTeacherId": 3,
-      "createdAt": "2026-08-15T08:00:00Z"
-    },
-    {
-      "id": 3,
-      "name": "Grade 11-A",
-      "grade": "11",
-      "academicYear": "2026-2027",
-      "roomNumber": "Room 301",
-      "capacity": 28,
-      "homeroomTeacherId": 2,
-      "createdAt": "2026-08-15T08:00:00Z"
-    },
-    {
-      "id": 4,
-      "name": "Grade 12-A",
-      "grade": "12",
-      "academicYear": "2026-2027",
-      "roomNumber": "Room 402",
-      "capacity": 26,
-      "homeroomTeacherId": 4,
-      "createdAt": "2026-08-15T08:00:00Z"
-    }
-  ],
-  "students": [
-    {
-      "id": 1,
-      "studentCode": "S120",
-      "username": "liam.carter",
-      "fullName": "Liam Carter",
-      "email": "liam.carter@student.scholara.edu",
-      "gradeLevel": "10",
-      "guardianName": "Daniel Carter",
-      "guardianPhone": "+1 (555) 340-1020",
-      "dateOfBirth": "2010-04-12",
-      "status": "ACTIVE",
-      "avatarIndex": 2,
-      "createdAt": "2026-08-20T08:00:00Z",
-      "userId": 9997
-    },
-    {
-      "id": 2,
-      "studentCode": "S119",
-      "username": "sophia.lee",
-      "fullName": "Sophia Lee",
-      "email": "sophia.lee@student.scholara.edu",
-      "gradeLevel": "10",
-      "guardianName": "Grace Lee",
-      "guardianPhone": "+1 (555) 340-1021",
-      "dateOfBirth": "2010-07-19",
-      "status": "ACTIVE",
-      "avatarIndex": 3,
-      "createdAt": "2026-08-20T08:00:00Z"
-    },
-    {
-      "id": 3,
-      "studentCode": "S118",
-      "username": "michael.tan",
-      "fullName": "Michael Tan",
-      "email": "michael.tan@student.scholara.edu",
-      "gradeLevel": "10",
-      "guardianName": "Richard Tan",
-      "guardianPhone": "+1 (555) 340-1022",
-      "dateOfBirth": "2010-09-02",
-      "status": "ACTIVE",
-      "avatarIndex": 2,
-      "createdAt": "2026-08-20T08:00:00Z"
-    },
-    {
-      "id": 4,
-      "studentCode": "S117",
-      "username": "alice.morgan",
-      "fullName": "Alice Morgan",
-      "email": "alice.morgan@student.scholara.edu",
-      "gradeLevel": "10",
-      "guardianName": "Laura Morgan",
-      "guardianPhone": "+1 (555) 340-1023",
-      "dateOfBirth": "2010-11-28",
-      "status": "ACTIVE",
-      "avatarIndex": 3,
-      "createdAt": "2026-08-20T08:00:00Z"
-    },
-    {
-      "id": 5,
-      "studentCode": "S116",
-      "username": "noah.brooks",
-      "fullName": "Noah Brooks",
-      "email": "noah.brooks@student.scholara.edu",
-      "gradeLevel": "11",
-      "guardianName": "Karen Brooks",
-      "guardianPhone": "+1 (555) 340-1024",
-      "dateOfBirth": "2009-02-14",
-      "status": "ACTIVE",
-      "avatarIndex": 2,
-      "createdAt": "2026-08-20T08:00:00Z"
-    },
-    {
-      "id": 6,
-      "studentCode": "S115",
-      "username": "emma.brown",
-      "fullName": "Emma Brown",
-      "email": "emma.brown@student.scholara.edu",
-      "gradeLevel": "11",
-      "guardianName": "Thomas Brown",
-      "guardianPhone": "+1 (555) 340-1025",
-      "dateOfBirth": "2009-06-05",
-      "status": "ACTIVE",
-      "avatarIndex": 3,
-      "createdAt": "2026-08-20T08:00:00Z"
-    },
-    {
-      "id": 7,
-      "studentCode": "S114",
-      "username": "david.bowen",
-      "fullName": "David Bowen",
-      "email": "david.bowen@student.scholara.edu",
-      "gradeLevel": "11",
-      "guardianName": "Helen Bowen",
-      "guardianPhone": "+1 (555) 340-1026",
-      "dateOfBirth": "2009-08-21",
-      "status": "ACTIVE",
-      "avatarIndex": 2,
-      "createdAt": "2026-08-20T08:00:00Z"
-    },
-    {
-      "id": 8,
-      "studentCode": "S113",
-      "username": "rachel.amanda",
-      "fullName": "Rachel Amanda",
-      "email": "rachel.amanda@student.scholara.edu",
-      "gradeLevel": "12",
-      "guardianName": "Steven Amanda",
-      "guardianPhone": "+1 (555) 340-1027",
-      "dateOfBirth": "2008-03-11",
-      "status": "ACTIVE",
-      "avatarIndex": 3,
-      "createdAt": "2026-08-20T08:00:00Z"
-    },
-    {
-      "id": 9,
-      "studentCode": "S112",
-      "username": "chris.johnson",
-      "fullName": "Chris Johnson",
-      "email": "chris.johnson@student.scholara.edu",
-      "gradeLevel": "12",
-      "guardianName": "Patricia Johnson",
-      "guardianPhone": "+1 (555) 340-1028",
-      "dateOfBirth": "2008-12-03",
-      "status": "ACTIVE",
-      "avatarIndex": 2,
-      "createdAt": "2026-08-20T08:00:00Z"
-    },
-    {
-      "id": 10,
-      "studentCode": "S111",
-      "username": "olivia.clark",
-      "fullName": "Olivia Clark",
-      "email": "olivia.clark@student.scholara.edu",
-      "gradeLevel": "10",
-      "guardianName": "Arthur Clark",
-      "guardianPhone": "+1 (555) 340-1029",
-      "dateOfBirth": "2010-05-16",
-      "status": "ACTIVE",
-      "avatarIndex": 3,
-      "createdAt": "2026-08-20T08:00:00Z"
-    },
-    {
-      "id": 203,
-      "userId": 202,
-      "studentCode": "S323",
-      "username": "yornthanon",
-      "fullName": "Yorn Thanon",
-      "email": "ccbzxx@gmail.com",
-      "gradeLevel": "10",
-      "guardianName": "",
-      "guardianPhone": "",
-      "dateOfBirth": "2010-01-01",
-      "status": "ACTIVE",
-      "avatarIndex": 2,
-      "createdAt": "2026-11-29T02:24:36.544Z"
+      "createdAt": "2026-08-15T08:00:00Z",
+      "qualifications": "B.Ed. / Subject Specialist",
+      "specialization": "Biology",
+      "deletedAt": null
     }
   ],
   "parents": [
@@ -410,6 +351,160 @@
       ],
       "relationship": "Mother",
       "createdAt": "2026-08-20T08:00:00Z"
+    }
+  ],
+  "subjects": [
+    {
+      "id": 1,
+      "code": "MATH-301",
+      "name": "Mathematics",
+      "department": "STEM",
+      "credits": 4,
+      "description": "Algebra II, Trigonometry, and Analytical Geometry",
+      "createdAt": "2026-08-15T08:00:00Z",
+      "educationLevel": "ALL",
+      "gradeRange": "1-12",
+      "maxScore": 100,
+      "passingThreshold": 50,
+      "weight": 1
+    },
+    {
+      "id": 2,
+      "code": "PHYS-204",
+      "name": "Physics",
+      "department": "Science",
+      "credits": 4,
+      "description": "Classical Mechanics, Waves, and Electromagnetism",
+      "createdAt": "2026-08-15T08:00:00Z",
+      "educationLevel": "ALL",
+      "gradeRange": "1-12",
+      "maxScore": 100,
+      "passingThreshold": 50,
+      "weight": 1
+    },
+    {
+      "id": 3,
+      "code": "ENG-210",
+      "name": "English Literature",
+      "department": "Humanities",
+      "credits": 3,
+      "description": "Critical Composition and Modern World Literature",
+      "createdAt": "2026-08-15T08:00:00Z",
+      "educationLevel": "ALL",
+      "gradeRange": "1-12",
+      "maxScore": 100,
+      "passingThreshold": 50,
+      "weight": 1
+    },
+    {
+      "id": 4,
+      "code": "CS-320",
+      "name": "Computer Science",
+      "department": "STEM",
+      "credits": 4,
+      "description": "Algorithms, Data Structures, and Web Engineering",
+      "createdAt": "2026-08-15T08:00:00Z",
+      "educationLevel": "ALL",
+      "gradeRange": "1-12",
+      "maxScore": 100,
+      "passingThreshold": 50,
+      "weight": 1
+    },
+    {
+      "id": 5,
+      "code": "BIO-202",
+      "name": "Biology",
+      "department": "Science",
+      "credits": 4,
+      "description": "Cellular Biology, Genetics, and Ecology",
+      "createdAt": "2026-08-15T08:00:00Z",
+      "educationLevel": "ALL",
+      "gradeRange": "1-12",
+      "maxScore": 100,
+      "passingThreshold": 50,
+      "weight": 1
+    },
+    {
+      "id": 6,
+      "code": "HIST-105",
+      "name": "World History",
+      "department": "Humanities",
+      "credits": 3,
+      "description": "Modern Global History and Civic Institutions",
+      "createdAt": "2026-08-15T08:00:00Z",
+      "educationLevel": "ALL",
+      "gradeRange": "1-12",
+      "maxScore": 100,
+      "passingThreshold": 50,
+      "weight": 1
+    },
+    {
+      "id": 204,
+      "code": "CHEM-201",
+      "name": "Chemistry",
+      "department": "Science",
+      "credits": 4,
+      "description": "Inorganic and Organic Foundations",
+      "createdAt": "2026-11-29T02:24:44.927Z",
+      "educationLevel": "ALL",
+      "gradeRange": "1-12",
+      "maxScore": 100,
+      "passingThreshold": 50,
+      "weight": 1
+    }
+  ],
+  "classrooms": [
+    {
+      "id": 1,
+      "name": "Grade 10-A",
+      "grade": "10",
+      "academicYear": "2026-2027",
+      "roomNumber": "Room 204",
+      "capacity": 30,
+      "homeroomTeacherId": 1,
+      "createdAt": "2026-08-15T08:00:00Z",
+      "educationLevel": "UPPER_SECONDARY",
+      "stream": "GENERAL",
+      "attendanceMode": "PER_PERIOD"
+    },
+    {
+      "id": 2,
+      "name": "Grade 10-B",
+      "grade": "10",
+      "academicYear": "2026-2027",
+      "roomNumber": "Room 206",
+      "capacity": 30,
+      "homeroomTeacherId": 3,
+      "createdAt": "2026-08-15T08:00:00Z",
+      "educationLevel": "UPPER_SECONDARY",
+      "stream": "GENERAL",
+      "attendanceMode": "PER_PERIOD"
+    },
+    {
+      "id": 3,
+      "name": "Grade 11-A",
+      "grade": "11",
+      "academicYear": "2026-2027",
+      "roomNumber": "Room 301",
+      "capacity": 28,
+      "homeroomTeacherId": 2,
+      "createdAt": "2026-08-15T08:00:00Z",
+      "educationLevel": "UPPER_SECONDARY",
+      "stream": "GENERAL",
+      "attendanceMode": "PER_PERIOD"
+    },
+    {
+      "id": 4,
+      "name": "Grade 12-A",
+      "grade": "12",
+      "academicYear": "2026-2027",
+      "roomNumber": "Room 402",
+      "capacity": 26,
+      "homeroomTeacherId": 4,
+      "createdAt": "2026-08-15T08:00:00Z",
+      "educationLevel": "UPPER_SECONDARY",
+      "stream": "GENERAL",
+      "attendanceMode": "PER_PERIOD"
     }
   ],
   "studentClasses": [
@@ -815,5 +910,330 @@
       "notes": "On time"
     }
   ],
-  "announcements": []
+  "announcements": [],
+  "academicYears": [
+    {
+      "id": 1,
+      "name": "2025-2026",
+      "startDate": "2025-09-01",
+      "endDate": "2026-06-30",
+      "active": false
+    },
+    {
+      "id": 2,
+      "name": "2026-2027",
+      "startDate": "2026-09-01",
+      "endDate": "2027-06-30",
+      "active": true
+    }
+  ],
+  "gradingPeriods": [
+    {
+      "id": 1,
+      "academicYearId": 2,
+      "academicYear": "2026-2027",
+      "name": "Semester 1",
+      "type": "SEMESTER_1",
+      "startDate": "2026-09-01",
+      "endDate": "2027-01-31",
+      "attendanceLocked": false,
+      "gradesLocked": false
+    },
+    {
+      "id": 2,
+      "academicYearId": 2,
+      "academicYear": "2026-2027",
+      "name": "Semester 2",
+      "type": "SEMESTER_2",
+      "startDate": "2027-02-01",
+      "endDate": "2027-06-30",
+      "attendanceLocked": false,
+      "gradesLocked": false
+    },
+    {
+      "id": 3,
+      "academicYearId": 2,
+      "academicYear": "2026-2027",
+      "name": "Monthly — October",
+      "type": "MONTHLY",
+      "monthPrefix": "2026-10",
+      "startDate": "2026-10-01",
+      "endDate": "2026-10-31",
+      "attendanceLocked": true,
+      "gradesLocked": true
+    },
+    {
+      "id": 4,
+      "academicYearId": 2,
+      "academicYear": "2026-2027",
+      "name": "Monthly — 2026-11",
+      "type": "MONTHLY",
+      "monthPrefix": "2026-11",
+      "startDate": "2026-11-01",
+      "endDate": "2026-11-31",
+      "attendanceLocked": false,
+      "gradesLocked": false
+    }
+  ],
+  "gradingRules": {
+    "passingPercent": 50,
+    "primaryCompetencyLabels": [
+      "Exceeding Expectations",
+      "Meeting Expectations",
+      "Approaching Expectations",
+      "Needs Support"
+    ],
+    "scale": [
+      {
+        "letter": "A",
+        "minPercent": 90,
+        "label": "Outstanding"
+      },
+      {
+        "letter": "B",
+        "minPercent": 80,
+        "label": "Very Good"
+      },
+      {
+        "letter": "C",
+        "minPercent": 70,
+        "label": "Good"
+      },
+      {
+        "letter": "D",
+        "minPercent": 60,
+        "label": "Satisfactory"
+      },
+      {
+        "letter": "E",
+        "minPercent": 50,
+        "label": "Pass"
+      },
+      {
+        "letter": "F",
+        "minPercent": 0,
+        "label": "Needs Improvement"
+      }
+    ]
+  },
+  "timetableSlots": [
+    {
+      "id": 1,
+      "academicYear": "2026-2027",
+      "classroomId": 1,
+      "dayOfWeek": "MON",
+      "periodNumber": 1,
+      "startTime": "08:00",
+      "endTime": "08:50",
+      "subjectId": 1,
+      "teacherId": 1,
+      "roomNumber": "Room 204"
+    },
+    {
+      "id": 2,
+      "academicYear": "2026-2027",
+      "classroomId": 1,
+      "dayOfWeek": "MON",
+      "periodNumber": 2,
+      "startTime": "09:00",
+      "endTime": "09:50",
+      "subjectId": 4,
+      "teacherId": 4,
+      "roomNumber": "Lab 101"
+    },
+    {
+      "id": 3,
+      "academicYear": "2026-2027",
+      "classroomId": 1,
+      "dayOfWeek": "TUE",
+      "periodNumber": 2,
+      "startTime": "09:00",
+      "endTime": "09:50",
+      "subjectId": 3,
+      "teacherId": 3,
+      "roomNumber": "Room 204"
+    },
+    {
+      "id": 4,
+      "academicYear": "2026-2027",
+      "classroomId": 1,
+      "dayOfWeek": "WED",
+      "periodNumber": 1,
+      "startTime": "08:00",
+      "endTime": "08:50",
+      "subjectId": 1,
+      "teacherId": 1,
+      "roomNumber": "Room 204"
+    },
+    {
+      "id": 5,
+      "academicYear": "2026-2027",
+      "classroomId": 1,
+      "dayOfWeek": "THU",
+      "periodNumber": 2,
+      "startTime": "09:00",
+      "endTime": "09:50",
+      "subjectId": 3,
+      "teacherId": 3,
+      "roomNumber": "Room 204"
+    },
+    {
+      "id": 6,
+      "academicYear": "2026-2027",
+      "classroomId": 1,
+      "dayOfWeek": "FRI",
+      "periodNumber": 1,
+      "startTime": "08:00",
+      "endTime": "08:50",
+      "subjectId": 1,
+      "teacherId": 1,
+      "roomNumber": "Room 204"
+    },
+    {
+      "id": 7,
+      "academicYear": "2026-2027",
+      "classroomId": 2,
+      "dayOfWeek": "TUE",
+      "periodNumber": 1,
+      "startTime": "08:00",
+      "endTime": "08:50",
+      "subjectId": 1,
+      "teacherId": 1,
+      "roomNumber": "Room 206"
+    },
+    {
+      "id": 8,
+      "academicYear": "2026-2027",
+      "classroomId": 3,
+      "dayOfWeek": "MON",
+      "periodNumber": 2,
+      "startTime": "09:00",
+      "endTime": "09:50",
+      "subjectId": 2,
+      "teacherId": 2,
+      "roomNumber": "Room 301"
+    },
+    {
+      "id": 9,
+      "academicYear": "2026-2027",
+      "classroomId": 6,
+      "dayOfWeek": "MON",
+      "periodNumber": 1,
+      "startTime": "08:00",
+      "endTime": "08:50",
+      "subjectId": 7,
+      "teacherId": 5,
+      "roomNumber": "Room 102"
+    }
+  ],
+  "homeroomRemarks": [
+    {
+      "id": 1,
+      "classroomId": 1,
+      "studentId": 1,
+      "term": "Semester 1",
+      "academicYear": "2026-2027",
+      "conduct": "EXCELLENT",
+      "remark": "Liam demonstrates exemplary analytical rigor across Mathematics and Computer Science and collaborates constructively with peers.",
+      "updatedById": 1,
+      "updatedByName": "Claire Bennett",
+      "updatedAt": "2026-11-29"
+    },
+    {
+      "id": 2,
+      "classroomId": 1,
+      "studentId": 2,
+      "term": "Semester 1",
+      "academicYear": "2026-2027",
+      "conduct": "GOOD",
+      "remark": "Sophia participates actively in seminar discussions and submits well-organized essays.",
+      "updatedById": 1,
+      "updatedByName": "Claire Bennett",
+      "updatedAt": "2026-11-29"
+    }
+  ],
+  "studyMaterials": [
+    {
+      "id": 1,
+      "classroomId": 1,
+      "subjectId": 1,
+      "teacherId": 1,
+      "teacherName": "Claire Bennett",
+      "title": "Quadratic Functions & Trigonometry Formula Sheet",
+      "description": "Reference guide for Midterm review and practice problem sets 1–4.",
+      "resourceType": "PDF",
+      "resourceUrl": "https://mathworld.wolfram.com/Trigonometry.html",
+      "publishedDate": "2026-11-26"
+    },
+    {
+      "id": 2,
+      "classroomId": 1,
+      "subjectId": 4,
+      "teacherId": 4,
+      "teacherName": "David Kim",
+      "title": "Data Structures Lab 3 Starter Notes",
+      "description": "Binary tree traversal patterns and time-complexity checklist.",
+      "resourceType": "LINK",
+      "resourceUrl": "https://visualgo.net/en/bst",
+      "publishedDate": "2026-11-28"
+    },
+    {
+      "id": 3,
+      "classroomId": 6,
+      "subjectId": 7,
+      "teacherId": 5,
+      "teacherName": "Nora Patel",
+      "title": "Grade 5 Fraction Equivalence Worksheet",
+      "description": "Printable homework sheet for visual fraction models.",
+      "resourceType": "DOCUMENT",
+      "resourceUrl": "https://www.khanacademy.org/math/arithmetic/fraction-arithmetic",
+      "publishedDate": "2026-11-27"
+    }
+  ],
+  "auditLogs": [
+    {
+      "id": 402,
+      "timestamp": "2026-11-29T11:14:16.856Z",
+      "actorId": 202,
+      "actorName": "Yorn Thanon",
+      "actorRole": "ADMIN",
+      "action": "PERIOD_UNLOCKED",
+      "entityType": "GradingPeriod",
+      "entityId": "4",
+      "details": "Monthly — 2026-11 (2026-2027) — Attendance: Open, Grades: Open"
+    },
+    {
+      "id": 401,
+      "timestamp": "2026-11-29T11:14:16.696Z",
+      "actorId": 202,
+      "actorName": "Yorn Thanon",
+      "actorRole": "ADMIN",
+      "action": "PERIOD_LOCKED",
+      "entityType": "GradingPeriod",
+      "entityId": "4",
+      "details": "Monthly — 2026-11 (2026-2027) — Attendance: Locked, Grades: Locked"
+    },
+    {
+      "id": 1,
+      "timestamp": "2026-11-28T11:12:58.559Z",
+      "actorId": 1,
+      "actorName": "School Administrator",
+      "actorRole": "ADMIN",
+      "action": "PERIOD_LOCKED",
+      "entityType": "GradingPeriod",
+      "entityId": "3",
+      "details": "Locked attendance and grades for Monthly — October (2026-2027)"
+    },
+    {
+      "id": 2,
+      "timestamp": "2026-11-28T23:12:58.559Z",
+      "actorId": 2,
+      "actorName": "Claire Bennett",
+      "actorRole": "TEACHER",
+      "action": "GRADE_SAVED",
+      "entityType": "Grade",
+      "entityId": "1",
+      "details": "Recorded Midterm scores for Grade 10-A · Mathematics"
+    }
+  ]
 }

@@ -19,6 +19,9 @@ public class Enrollment extends BaseEntity {
     @Column(name = "classroom_id", nullable = false)
     private Long classroomId;
 
+    @Column(name = "enrolled_date")
+    private String enrolledDate;
+
     @Column(nullable = false)
-    private String status = "ACTIVE";
+    private String status = "ENROLLED";
 }

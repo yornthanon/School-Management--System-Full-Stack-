@@ -2,13 +2,19 @@ import {useMutation, useQuery} from '@tanstack/react-query';
 import {useForm} from 'react-hook-form';
 import {z} from 'zod';
 import {zodResolver} from '@hookform/resolvers/zod';
-import {GraduationCap, Lock, UserCog} from 'lucide-react';
+import {GraduationCap, History, Lock, UserCog} from 'lucide-react';
 import {toast} from 'sonner';
 import {studentApi} from '@/src/api/student';
 import {usersApi} from '@/src/api/users';
 import {Avatar} from '@/src/components/ui/Avatar';
+import {StatusText} from '@/src/components/ui/StatusText';
 import {useAuth} from '@/src/hooks/useAuth';
 import {parseApiError} from '@/src/lib/errorParser';
+import {
+  formatEducationLevelLabel,
+  formatIsoDate,
+  formatStreamLabel,
+} from '@/src/lib/utils';
 
 const profileSchema = z.object({
   fullName: z.string().min(2, 'Full name is required'),
@@ -88,41 +94,115 @@ export function ProfilePage() {
   });
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="max-w-4xl space-y-6">
       {user?.role === 'STUDENT' && studentInfo ? (
-        <div className="bg-white border border-slate-200/80 rounded-xl p-6">
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 mb-4">
-            <GraduationCap className="w-4 h-4 text-[#4F5DF5]" />
-            <span>Student Enrollment Record</span>
+        <>
+          <div className="bg-white border border-slate-200/80 rounded-xl p-6">
+            <div className="flex items-center justify-between gap-3 mb-4">
+              <div className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                <GraduationCap className="w-4 h-4 text-[#4F5DF5]" />
+                <span>Student Enrollment Record</span>
+              </div>
+              <StatusText status={studentInfo.status} />
+            </div>
+            <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+              <div>
+                <dt className="text-slate-500">Student ID</dt>
+                <dd className="mt-1 font-mono font-semibold text-slate-900 tabular-nums">
+                  {studentInfo.studentCode}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">Current Classroom</dt>
+                <dd className="mt-1 font-medium text-slate-900">{studentInfo.classroomName}</dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">Level &amp; Stream</dt>
+                <dd className="mt-1 font-medium text-slate-900">
+                  {formatEducationLevelLabel(studentInfo.educationLevel)} ·{' '}
+                  {formatStreamLabel(studentInfo.stream)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">Homeroom Teacher</dt>
+                <dd className="mt-1 font-medium text-slate-900">
+                  {studentInfo.homeroomTeacherName || 'Unassigned'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">Gender</dt>
+                <dd className="mt-1 font-medium text-slate-900">
+                  {studentInfo.gender === 'FEMALE' ? 'Female' : 'Male'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">Admission Date</dt>
+                <dd className="mt-1 font-medium text-slate-900 tabular-nums">
+                  {formatIsoDate(studentInfo.admissionDate)}
+                </dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="text-slate-500">Guardian Contact</dt>
+                <dd className="mt-1 font-medium text-slate-900">
+                  {studentInfo.guardianName ? `${studentInfo.guardianName}` : '-'}{' '}
+                  {studentInfo.guardianPhone ? (
+                    <span className="text-slate-500 font-mono tabular-nums">
+                      ({studentInfo.guardianPhone})
+                    </span>
+                  ) : null}
+                </dd>
+              </div>
+            </dl>
           </div>
-          <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
-            <div>
-              <dt className="text-slate-500">Student ID</dt>
-              <dd className="mt-1 font-mono font-semibold text-slate-900 tabular-nums">
-                {studentInfo.studentCode}
-              </dd>
+
+          {studentInfo.enrolledClassrooms && studentInfo.enrolledClassrooms.length > 0 ? (
+            <div className="bg-white border border-slate-200/80 rounded-xl overflow-hidden">
+              <div className="px-6 py-4 border-b border-slate-100 flex items-center gap-2 text-xs font-semibold text-slate-700">
+                <History className="w-4 h-4 text-[#4F5DF5]" />
+                <span>Multi-Year Academic History</span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      <th className="py-3 px-6">Academic Year</th>
+                      <th className="py-3 px-4">Classroom</th>
+                      <th className="py-3 px-4">Level &amp; Stream</th>
+                      <th className="py-3 px-4">Homeroom Teacher</th>
+                      <th className="py-3 px-4">Enrolled Date</th>
+                      <th className="py-3 px-6">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {studentInfo.enrolledClassrooms.map((row) => (
+                      <tr key={row.enrollmentId}>
+                        <td className="py-3 px-6 font-mono font-medium text-slate-900 tabular-nums whitespace-nowrap">
+                          {row.academicYear}
+                        </td>
+                        <td className="py-3 px-4 font-medium text-slate-900">
+                          {row.classroomName} (Grade {row.grade})
+                        </td>
+                        <td className="py-3 px-4 text-slate-600">
+                          {formatEducationLevelLabel(row.educationLevel)} ·{' '}
+                          {formatStreamLabel(row.stream)}
+                        </td>
+                        <td className="py-3 px-4 text-slate-600">
+                          {row.homeroomTeacherName || 'Unassigned'}
+                        </td>
+                        <td className="py-3 px-4 text-slate-500 tabular-nums whitespace-nowrap">
+                          {formatIsoDate(row.enrolledDate)}
+                        </td>
+                        <td className="py-3 px-6">
+                          <StatusText status={row.status} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
-            <div>
-              <dt className="text-slate-500">Enrolled Classroom</dt>
-              <dd className="mt-1 font-medium text-slate-900">{studentInfo.classroomName}</dd>
-            </div>
-            <div>
-              <dt className="text-slate-500">Grade Level</dt>
-              <dd className="mt-1 font-medium text-slate-900">Grade {studentInfo.gradeLevel}</dd>
-            </div>
-            <div>
-              <dt className="text-slate-500">Guardian Contact</dt>
-              <dd className="mt-1 font-medium text-slate-900">
-                {studentInfo.guardianName ? `${studentInfo.guardianName}` : '-'}{' '}
-                {studentInfo.guardianPhone ? (
-                  <span className="text-slate-500 font-mono tabular-nums">
-                    ({studentInfo.guardianPhone})
-                  </span>
-                ) : null}
-              </dd>
-            </div>
-          </dl>
-        </div>
+          ) : null}
+        </>
       ) : null}
 
       {/* Profile Details Card */}

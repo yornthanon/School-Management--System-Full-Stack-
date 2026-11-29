@@ -1,8 +1,11 @@
-import type {Attendance, AttendanceStatus} from '@/src/types';
+import type {Attendance, AttendanceStatus, GradingScaleThreshold} from '@/src/types';
 
 export const TEACHER_EXAM_TYPES = ['Monthly', 'Midterm', 'Final'] as const;
 
-export function validateGradeScore(raw: string | number): {
+export function validateGradeScore(
+  raw: string | number,
+  maxScore = 100,
+): {
   valid: boolean;
   value: number | null;
   error?: string;
@@ -14,21 +17,30 @@ export function validateGradeScore(raw: string | number): {
   if (!Number.isFinite(num)) {
     return {valid: false, value: null, error: 'Enter a valid number'};
   }
-  if (num < 0 || num > 100) {
-    return {valid: false, value: null, error: 'Score must be between 0 and 100'};
+  if (num < 0 || num > maxScore) {
+    return {valid: false, value: null, error: `Score must be between 0 and ${maxScore}`};
   }
   return {valid: true, value: Math.round(num * 10) / 10};
 }
 
-export function computeLetterFromPercent(score: number, maxScore = 100): string {
+export function computeLetterFromPercent(
+  score: number,
+  maxScore = 100,
+  scale?: GradingScaleThreshold[],
+): string {
   const pct = maxScore > 0 ? (score / maxScore) * 100 : 0;
-  if (pct >= 95) return 'A+';
+  if (scale && scale.length > 0) {
+    const sorted = [...scale].sort((a, b) => b.minPercent - a.minPercent);
+    for (const band of sorted) {
+      if (pct >= band.minPercent) return band.letter;
+    }
+    return sorted[sorted.length - 1]?.letter ?? 'F';
+  }
   if (pct >= 90) return 'A';
-  if (pct >= 85) return 'A-';
-  if (pct >= 80) return 'B+';
-  if (pct >= 75) return 'B';
-  if (pct >= 70) return 'C+';
-  if (pct >= 60) return 'C';
+  if (pct >= 80) return 'B';
+  if (pct >= 70) return 'C';
+  if (pct >= 60) return 'D';
+  if (pct >= 50) return 'E';
   return 'F';
 }
 

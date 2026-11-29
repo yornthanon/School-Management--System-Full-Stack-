@@ -3,6 +3,8 @@ import type {
   Attendance,
   AttendanceStatus,
   Grade,
+  HomeroomClassSummary,
+  HomeroomCompositeResponse,
   TeacherClassSummary,
   TeacherStudentRosterItem,
 } from '@/src/types';
@@ -10,6 +12,8 @@ import type {
 export interface TeacherAttendanceSavePayload {
   classroomId: number;
   date: string;
+  periodNumber?: number;
+  subjectId?: number;
   records: Array<{
     studentId: number;
     status: AttendanceStatus;
@@ -22,10 +26,13 @@ export interface TeacherGradesSavePayload {
   subjectId: number;
   assessmentName: string;
   term?: string;
+  periodId?: number;
   gradedDate?: string;
   records: Array<{
     studentId: number;
     score: number;
+    competencyRating?: string;
+    conductRating?: string;
     remarks?: string;
   }>;
 }
@@ -43,7 +50,11 @@ export const teacherApi = {
     return data;
   },
 
-  getAttendance: async (params: {classroomId?: number; date?: string} = {}): Promise<Attendance[]> => {
+  getAttendance: async (params: {
+    classroomId?: number;
+    date?: string;
+    periodNumber?: number;
+  } = {}): Promise<Attendance[]> => {
     const {data} = await apiClient.get<Attendance[]>('/teacher/attendance', {params});
     return data;
   },
@@ -63,6 +74,7 @@ export const teacherApi = {
     classroomId?: number;
     subjectId?: number;
     assessmentName?: string;
+    term?: string;
   }): Promise<Grade[]> => {
     const {data} = await apiClient.get<Grade[]>('/teacher/grades', {params});
     return data;
@@ -76,6 +88,32 @@ export const teacherApi = {
       createdCount: number;
       records: Grade[];
     }>('/teacher/grades', payload);
+    return data;
+  },
+
+  getHomeroomClasses: async (): Promise<HomeroomClassSummary[]> => {
+    const {data} = await apiClient.get<HomeroomClassSummary[]>('/teacher/homeroom/classes');
+    return data;
+  },
+
+  getHomeroomComposite: async (
+    classroomId: number,
+    term = 'Semester 1',
+  ): Promise<HomeroomCompositeResponse> => {
+    const {data} = await apiClient.get<HomeroomCompositeResponse>('/teacher/homeroom/composite', {
+      params: {classroomId, term},
+    });
+    return data;
+  },
+
+  saveHomeroomRemark: async (payload: {
+    classroomId: number;
+    studentId: number;
+    term: string;
+    conduct: 'EXCELLENT' | 'GOOD' | 'SATISFACTORY' | 'NEEDS_IMPROVEMENT';
+    remark: string;
+  }) => {
+    const {data} = await apiClient.put('/teacher/homeroom/remarks', payload);
     return data;
   },
 };

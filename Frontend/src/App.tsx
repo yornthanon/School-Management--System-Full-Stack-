@@ -10,10 +10,15 @@ import {
 import {StudentLayout} from '@/src/components/layout/StudentLayout';
 import {TeacherLayout} from '@/src/components/layout/TeacherLayout';
 import {AuthProvider, useAuth} from '@/src/hooks/useAuth';
+import {AnnouncementsPage} from '@/src/pages/AnnouncementsPage';
 import {ForbiddenPage} from '@/src/pages/ForbiddenPage';
 import {LoginPage} from '@/src/pages/LoginPage';
 import {NotFoundPage} from '@/src/pages/NotFoundPage';
 import {ProfilePage} from '@/src/pages/ProfilePage';
+import {StudyMaterialsPage} from '@/src/pages/StudyMaterialsPage';
+import {TimetableViewPage} from '@/src/pages/TimetableViewPage';
+import {AcademicConfigPage as AdminAcademicConfigPage} from '@/src/pages/admin/AcademicConfigPage';
+import {AuditLogsPage as AdminAuditLogsPage} from '@/src/pages/admin/AuditLogsPage';
 import {ClassroomDetailPage as AdminClassroomDetailPage} from '@/src/pages/admin/ClassroomDetailPage';
 import {ClassroomsPage as AdminClassroomsPage} from '@/src/pages/admin/ClassroomsPage';
 import {DashboardPage as AdminDashboardPage} from '@/src/pages/admin/DashboardPage';
@@ -21,10 +26,12 @@ import {EnrollmentPage as AdminEnrollmentPage} from '@/src/pages/admin/Enrollmen
 import {StudentsPage as AdminStudentsPage} from '@/src/pages/admin/StudentsPage';
 import {SubjectsPage as AdminSubjectsPage} from '@/src/pages/admin/SubjectsPage';
 import {TeachersPage as AdminTeachersPage} from '@/src/pages/admin/TeachersPage';
+import {TimetablePage as AdminTimetablePage} from '@/src/pages/admin/TimetablePage';
 import {MyAttendancePage as StudentAttendancePage} from '@/src/pages/student/MyAttendancePage';
 import {MyGradesPage as StudentGradesPage} from '@/src/pages/student/MyGradesPage';
 import {AttendancePage as TeacherAttendancePage} from '@/src/pages/teacher/AttendancePage';
 import {GradesPage as TeacherGradesPage} from '@/src/pages/teacher/GradesPage';
+import {HomeroomPage as TeacherHomeroomPage} from '@/src/pages/teacher/HomeroomPage';
 import {MyClassesPage as TeacherClassesPage} from '@/src/pages/teacher/MyClassesPage';
 
 const queryClient = new QueryClient({
@@ -37,30 +44,11 @@ const queryClient = new QueryClient({
   },
 });
 
-function ProfileRoute() {
+function RoleShell({children}: {children: React.ReactNode}) {
   const {user} = useAuth();
-
-  if (user?.role === 'ADMIN') {
-    return (
-      <AdminLayout>
-        <ProfilePage />
-      </AdminLayout>
-    );
-  }
-
-  if (user?.role === 'TEACHER') {
-    return (
-      <TeacherLayout>
-        <ProfilePage />
-      </TeacherLayout>
-    );
-  }
-
-  return (
-    <StudentLayout>
-      <ProfilePage />
-    </StudentLayout>
-  );
+  if (user?.role === 'ADMIN') return <AdminLayout>{children}</AdminLayout>;
+  if (user?.role === 'TEACHER') return <TeacherLayout>{children}</TeacherLayout>;
+  return <StudentLayout>{children}</StudentLayout>;
 }
 
 export default function App() {
@@ -87,7 +75,19 @@ export default function App() {
               path="/profile"
               element={
                 <ProtectedRoute>
-                  <ProfileRoute />
+                  <RoleShell>
+                    <ProfilePage />
+                  </RoleShell>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/announcements"
+              element={
+                <ProtectedRoute>
+                  <RoleShell>
+                    <AnnouncementsPage />
+                  </RoleShell>
                 </ProtectedRoute>
               }
             />
@@ -99,6 +99,16 @@ export default function App() {
                 <ProtectedRoute allowedRoles={['ADMIN']}>
                   <AdminLayout>
                     <AdminDashboardPage />
+                  </AdminLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/academic"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']}>
+                  <AdminLayout>
+                    <AdminAcademicConfigPage />
                   </AdminLayout>
                 </ProtectedRoute>
               }
@@ -163,6 +173,26 @@ export default function App() {
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/admin/timetable"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']}>
+                  <AdminLayout>
+                    <AdminTimetablePage />
+                  </AdminLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/audit-logs"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']}>
+                  <AdminLayout>
+                    <AdminAuditLogsPage />
+                  </AdminLayout>
+                </ProtectedRoute>
+              }
+            />
 
             {/* Teacher routes */}
             <Route
@@ -195,6 +225,36 @@ export default function App() {
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/teacher/homeroom"
+              element={
+                <ProtectedRoute allowedRoles={['TEACHER']}>
+                  <TeacherLayout>
+                    <TeacherHomeroomPage />
+                  </TeacherLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/teacher/timetable"
+              element={
+                <ProtectedRoute allowedRoles={['TEACHER']}>
+                  <TeacherLayout>
+                    <TimetableViewPage />
+                  </TeacherLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/teacher/materials"
+              element={
+                <ProtectedRoute allowedRoles={['TEACHER']}>
+                  <TeacherLayout>
+                    <StudyMaterialsPage />
+                  </TeacherLayout>
+                </ProtectedRoute>
+              }
+            />
 
             {/* Student routes */}
             <Route
@@ -213,6 +273,26 @@ export default function App() {
                 <ProtectedRoute allowedRoles={['STUDENT']}>
                   <StudentLayout>
                     <StudentGradesPage />
+                  </StudentLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/student/timetable"
+              element={
+                <ProtectedRoute allowedRoles={['STUDENT']}>
+                  <StudentLayout>
+                    <TimetableViewPage />
+                  </StudentLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/student/materials"
+              element={
+                <ProtectedRoute allowedRoles={['STUDENT']}>
+                  <StudentLayout>
+                    <StudyMaterialsPage />
                   </StudentLayout>
                 </ProtectedRoute>
               }

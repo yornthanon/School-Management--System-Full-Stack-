@@ -27,10 +27,14 @@ test('calculateStudentAverage computes rounded averages and handles empty input'
 });
 
 test('computeLetterFromPercent maps scores to letter grades accurately', () => {
-  assert.equal(computeLetterFromPercent(96), 'A+');
+  assert.equal(computeLetterFromPercent(96), 'A');
   assert.equal(computeLetterFromPercent(90), 'A');
-  assert.equal(computeLetterFromPercent(76), 'B');
-  assert.equal(computeLetterFromPercent(59), 'F');
+  assert.equal(computeLetterFromPercent(82), 'B');
+  assert.equal(computeLetterFromPercent(76), 'C');
+  assert.equal(computeLetterFromPercent(65), 'D');
+  assert.equal(computeLetterFromPercent(55), 'E');
+  assert.equal(computeLetterFromPercent(49), 'F');
+  assert.equal(computeLetterFromPercent(45, 50), 'A');
 });
 
 test('summarizeRollCall tallies attendance statuses across student ids', () => {

@@ -6,7 +6,7 @@ import {sanitizeUser, store} from './store.ts';
 import type {PublicUser, Role, UserRecord} from './types.ts';
 
 function loadOrCreateJwtSecret(): string {
-  const secretDir = path.resolve(process.cwd(), '.data');
+  const secretDir = path.resolve(import.meta.dirname, '..', '.data');
   const secretFile = path.join(secretDir, '.jwt-secret');
   try {
     if (fs.existsSync(secretFile)) {

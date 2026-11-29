@@ -1,6 +1,13 @@
 import {useMemo, useState} from 'react';
 import {useQuery} from '@tanstack/react-query';
-import {CalendarCheck, CalendarDays, CheckCircle2, Clock, Table as TableIcon, UserX} from 'lucide-react';
+import {
+  CalendarCheck,
+  CalendarDays,
+  CheckCircle2,
+  Clock,
+  Table as TableIcon,
+  UserX,
+} from 'lucide-react';
 import {studentApi} from '@/src/api/student';
 import {EmptyState} from '@/src/components/ui/EmptyState';
 import {StatCard} from '@/src/components/ui/StatCard';
@@ -43,22 +50,35 @@ function statusShortLabel(status: AttendanceStatus): string {
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
+type PeriodMode = 'MONTHLY' | 'SEMESTER_1' | 'SEMESTER_2' | 'ANNUAL';
+
+const PERIOD_LABELS: Record<PeriodMode, string> = {
+  MONTHLY: 'Monthly',
+  SEMESTER_1: 'Semester 1',
+  SEMESTER_2: 'Semester 2',
+  ANNUAL: 'Annual',
+};
+
 export function MyAttendancePage() {
+  const [periodMode, setPeriodMode] = useState<PeriodMode>('MONTHLY');
   const [selectedMonth, setSelectedMonth] = useState<string>(() => currentMonthIso());
   const [viewMode, setViewMode] = useState<'table' | 'calendar'>('table');
+
+  const queryMonth = periodMode === 'MONTHLY' ? selectedMonth : undefined;
+  const queryPeriod = periodMode === 'MONTHLY' ? undefined : periodMode;
 
   const {
     data: records = [],
     isLoading: recordsLoading,
     isError: recordsError,
   } = useQuery({
-    queryKey: ['student', 'attendance', selectedMonth],
-    queryFn: () => studentApi.getMyAttendance(selectedMonth),
+    queryKey: ['student', 'attendance', periodMode, queryMonth],
+    queryFn: () => studentApi.getMyAttendance(queryMonth, queryPeriod),
   });
 
   const {data: apiSummary} = useQuery({
-    queryKey: ['student', 'attendance-summary', selectedMonth],
-    queryFn: () => studentApi.getMyAttendanceSummary(selectedMonth),
+    queryKey: ['student', 'attendance-summary', periodMode, queryMonth],
+    queryFn: () => studentApi.getMyAttendanceSummary(queryMonth, queryPeriod),
   });
 
   const summary = useMemo(() => {
@@ -81,6 +101,9 @@ export function MyAttendancePage() {
     return map;
   }, [records]);
 
+  const periodContext =
+    periodMode === 'MONTHLY' ? `in ${selectedMonth}` : `in ${PERIOD_LABELS[periodMode]}`;
+
   const columns: TableColumn<Attendance>[] = [
     {
       key: 'date',
@@ -92,7 +115,14 @@ export function MyAttendancePage() {
       key: 'classroomName',
       header: 'Classroom',
       cellClassName: 'text-slate-700',
-      render: (r) => r.classroomName || '-',
+      render: (r) => (
+        <span>
+          {r.classroomName || '-'}
+          {r.periodNumber ? (
+            <span className="ml-1.5 text-xs text-slate-400">· P{r.periodNumber}</span>
+          ) : null}
+        </span>
+      ),
     },
     {
       key: 'checkInTime',
@@ -135,19 +165,20 @@ export function MyAttendancePage() {
           title="Days Present"
           value={summary.present}
           icon={CheckCircle2}
-          context={`in ${selectedMonth}`}
+          context={periodContext}
         />
         <StatCard
           title="Days Absent"
           value={summary.absent}
           icon={UserX}
-          context={`in ${selectedMonth}`}
+          delta={summary.excused > 0 ? `${summary.excused} excused` : undefined}
+          context={periodContext}
         />
         <StatCard
           title="Days Late"
           value={summary.late}
           icon={Clock}
-          context={`in ${selectedMonth}`}
+          context={periodContext}
         />
         <StatCard
           title="Attendance Rate"
@@ -170,62 +201,95 @@ export function MyAttendancePage() {
                 Attendance Log
               </h2>
               <p className="text-xs text-slate-500 tabular-nums">
-                {records.length} recorded {records.length === 1 ? 'day' : 'days'} in {selectedMonth}
+                {records.length} recorded {records.length === 1 ? 'session' : 'sessions'}{' '}
+                {periodContext}
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2">
-              <label htmlFor="attendance-month" className="text-xs font-medium text-slate-600">
-                Month
-              </label>
-              <input
-                id="attendance-month"
-                type="month"
-                aria-label="Select month"
-                value={selectedMonth}
-                onChange={(e) => {
-                  if (e.target.value) setSelectedMonth(e.target.value);
-                }}
-                className="px-3 py-1.5 text-xs font-medium text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4F5DF5]"
-              />
-            </div>
-
             <div
               role="group"
-              aria-label="Attendance display format"
+              aria-label="Attendance period scope"
               className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg"
             >
-              <button
-                type="button"
-                onClick={() => setViewMode('table')}
-                aria-pressed={viewMode === 'table'}
-                className={cn(
-                  'inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0',
-                  viewMode === 'table'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900',
-                )}
-              >
-                <TableIcon className="w-3.5 h-3.5" />
-                Table
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('calendar')}
-                aria-pressed={viewMode === 'calendar'}
-                className={cn(
-                  'inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0',
-                  viewMode === 'calendar'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900',
-                )}
-              >
-                <CalendarDays className="w-3.5 h-3.5" />
-                Calendar
-              </button>
+              {(['MONTHLY', 'SEMESTER_1', 'SEMESTER_2', 'ANNUAL'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => {
+                    setPeriodMode(mode);
+                    if (mode !== 'MONTHLY' && viewMode === 'calendar') {
+                      setViewMode('table');
+                    }
+                  }}
+                  aria-pressed={periodMode === mode}
+                  className={cn(
+                    'px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0',
+                    periodMode === mode
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900',
+                  )}
+                >
+                  {PERIOD_LABELS[mode]}
+                </button>
+              ))}
             </div>
+
+            {periodMode === 'MONTHLY' ? (
+              <>
+                <div className="flex items-center gap-2">
+                  <label htmlFor="attendance-month" className="text-xs font-medium text-slate-600">
+                    Month
+                  </label>
+                  <input
+                    id="attendance-month"
+                    type="month"
+                    aria-label="Select month"
+                    value={selectedMonth}
+                    onChange={(e) => {
+                      if (e.target.value) setSelectedMonth(e.target.value);
+                    }}
+                    className="px-3 py-1.5 text-xs font-medium text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4F5DF5]"
+                  />
+                </div>
+
+                <div
+                  role="group"
+                  aria-label="Attendance display format"
+                  className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('table')}
+                    aria-pressed={viewMode === 'table'}
+                    className={cn(
+                      'inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0',
+                      viewMode === 'table'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900',
+                    )}
+                  >
+                    <TableIcon className="w-3.5 h-3.5" />
+                    Table
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('calendar')}
+                    aria-pressed={viewMode === 'calendar'}
+                    className={cn(
+                      'inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0',
+                      viewMode === 'calendar'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900',
+                    )}
+                  >
+                    <CalendarDays className="w-3.5 h-3.5" />
+                    Calendar
+                  </button>
+                </div>
+              </>
+            ) : null}
           </div>
         </div>
 
@@ -234,10 +298,10 @@ export function MyAttendancePage() {
         ) : records.length === 0 ? (
           <EmptyState
             icon={CalendarCheck}
-            title="No attendance records for this month"
-            description={`No attendance sessions were recorded for ${selectedMonth}. Select another month above to review earlier attendance.`}
+            title="No attendance records for this period"
+            description={`No attendance sessions were recorded ${periodContext}. Select another month or term above to review earlier attendance.`}
           />
-        ) : viewMode === 'table' ? (
+        ) : viewMode === 'table' || periodMode !== 'MONTHLY' ? (
           <Table data={records} columns={columns} keyExtractor={(r) => r.id} />
         ) : (
           <div className="p-5">

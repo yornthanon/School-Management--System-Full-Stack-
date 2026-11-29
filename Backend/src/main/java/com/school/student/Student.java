@@ -28,6 +28,9 @@ public class Student extends BaseEntity {
     @Column(nullable = false, unique = true)
     private String email;
 
+    @Column(nullable = false)
+    private String gender = "MALE";
+
     @Column(name = "grade_level", nullable = false)
     private String gradeLevel = "10";
 
@@ -40,6 +43,15 @@ public class Student extends BaseEntity {
     @Column(name = "date_of_birth")
     private String dateOfBirth;
 
+    @Column(name = "admission_date")
+    private String admissionDate;
+
     @Column(nullable = false)
     private String status = "ACTIVE";
+
+    @Column(name = "avatar_index")
+    private Integer avatarIndex = 2;
+
+    @Column(name = "deleted_at")
+    private String deletedAt;
 }

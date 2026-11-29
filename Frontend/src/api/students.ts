@@ -8,6 +8,7 @@ export interface StudentQueryParams {
   search?: string;
   classroomId?: number | string;
   status?: string;
+  level?: string;
 }
 
 export const studentsApi = {
@@ -42,6 +43,16 @@ export const studentsApi = {
   },
   remove: async (id: number): Promise<void> => {
     await apiClient.delete(`/students/${id}`);
+  },
+  importCsvRows: async (
+    rows: Array<Record<string, string>>,
+  ): Promise<{
+    createdCount: number;
+    errors: Array<{row: number; message: string}>;
+    created: Student[];
+  }> => {
+    const {data} = await apiClient.post('/students/import', {rows});
+    return data;
   },
   listEnrollments: async (params: {page?: number; size?: number; sort?: string} = {}) => {
     const {data} = await apiClient.get<PageResponse<StudentClassEnrollment>>('/student-classes', {

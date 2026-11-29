@@ -34,6 +34,10 @@ public class Teacher extends BaseEntity {
     @Column(nullable = false)
     private String department;
 
+    private String qualifications;
+
+    private String specialization;
+
     private String phone;
 
     @Column(name = "hire_date")
@@ -41,4 +45,10 @@ public class Teacher extends BaseEntity {
 
     @Column(nullable = false)
     private String status = "ACTIVE";
+
+    @Column(name = "avatar_index")
+    private Integer avatarIndex = 1;
+
+    @Column(name = "deleted_at")
+    private String deletedAt;
 }

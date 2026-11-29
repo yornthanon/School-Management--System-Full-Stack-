@@ -7,10 +7,12 @@ import {
   Clock,
   Download,
   History,
+  Lock,
   Save,
   Users,
 } from 'lucide-react';
 import {toast} from 'sonner';
+import {academicApi} from '@/src/api/academic';
 import {teacherApi} from '@/src/api/teacher';
 import {Avatar} from '@/src/components/ui/Avatar';
 import {Button} from '@/src/components/ui/Button';
@@ -37,6 +39,11 @@ const STATUS_CHOICES: Array<{value: AttendanceStatus; label: string; activeClass
     label: 'Absent',
     activeClass: 'bg-red-600 text-white border-red-600',
   },
+  {
+    value: 'EXCUSED',
+    label: 'Excused',
+    activeClass: 'bg-slate-700 text-white border-slate-700',
+  },
 ];
 
 export function AttendancePage() {
@@ -48,6 +55,8 @@ export function AttendancePage() {
 
   const [selectedClassroomId, setSelectedClassroomId] = useState<string>(initialClassroomParam);
   const [selectedDate, setSelectedDate] = useState<string>(initialDateParam);
+  const [selectedPeriod, setSelectedPeriod] = useState<string>('');
+  const [selectedSubjectId, setSelectedSubjectId] = useState<string>('');
   const [draftStatuses, setDraftStatuses] = useState<Record<number, AttendanceStatus>>({});
   const [draftNotes, setDraftNotes] = useState<Record<number, string>>({});
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -61,16 +70,42 @@ export function AttendancePage() {
     queryFn: teacherApi.getClasses,
   });
 
+  const {data: gradingPeriods = []} = useQuery({
+    queryKey: ['academic', 'periods'],
+    queryFn: () => academicApi.listPeriods(),
+  });
+
   useEffect(() => {
     if (classes.length === 0) return;
     const valid = classes.some((c) => String(c.classroomId) === selectedClassroomId);
     if (!valid) {
-      const firstId = String(classes[0].classroomId);
-      setSelectedClassroomId(firstId);
+      setSelectedClassroomId(String(classes[0].classroomId));
     }
   }, [classes, selectedClassroomId]);
 
+  const currentClass = useMemo(
+    () => classes.find((c) => String(c.classroomId) === selectedClassroomId) || null,
+    [classes, selectedClassroomId],
+  );
+
+  const isPerPeriodClass = currentClass?.attendanceMode === 'PER_PERIOD';
+
+  useEffect(() => {
+    if (!currentClass) return;
+    if (currentClass.attendanceMode === 'PER_PERIOD') {
+      setSelectedPeriod((prev) => prev || '1');
+      if (currentClass.subjects.length > 0 && !selectedSubjectId) {
+        setSelectedSubjectId(String(currentClass.subjects[0].subjectId));
+      }
+    } else {
+      setSelectedPeriod('');
+      setSelectedSubjectId('');
+    }
+  }, [currentClass, selectedSubjectId]);
+
   const numericClassroomId = selectedClassroomId ? Number(selectedClassroomId) : null;
+  const numericPeriod = selectedPeriod ? Number(selectedPeriod) : undefined;
+  const numericSubject = selectedSubjectId ? Number(selectedSubjectId) : undefined;
 
   const {data: roster = [], isLoading: rosterLoading} = useQuery({
     queryKey: ['teacher', 'class-students', numericClassroomId],
@@ -85,11 +120,26 @@ export function AttendancePage() {
   });
 
   const recordsForDate = useMemo(
-    () => classAttendance.filter((a) => a.date === selectedDate),
-    [classAttendance, selectedDate],
+    () =>
+      classAttendance.filter((a) => {
+        if (a.date !== selectedDate) return false;
+        if (numericPeriod !== undefined) {
+          return a.periodNumber === numericPeriod;
+        }
+        return !a.periodNumber;
+      }),
+    [classAttendance, selectedDate, numericPeriod],
   );
 
-  // Sync draft state whenever classroom, date, roster, or saved records change
+  const lockedPeriod = useMemo(
+    () =>
+      gradingPeriods.find(
+        (p) => p.attendanceLocked && selectedDate >= p.startDate && selectedDate <= p.endDate,
+      ) || null,
+    [gradingPeriods, selectedDate],
+  );
+
+  // Sync draft state whenever classroom, date, period, roster, or saved records change
   useEffect(() => {
     const nextStatuses: Record<number, AttendanceStatus> = {};
     const nextNotes: Record<number, string> = {};
@@ -108,7 +158,7 @@ export function AttendancePage() {
     setDraftStatuses(nextStatuses);
     setDraftNotes(nextNotes);
     setSaveError(null);
-  }, [numericClassroomId, selectedDate, roster, recordsForDate]);
+  }, [numericClassroomId, selectedDate, numericPeriod, roster, recordsForDate]);
 
   const saveMutation = useMutation({
     mutationFn: () => {
@@ -120,6 +170,8 @@ export function AttendancePage() {
       return teacherApi.saveAttendance({
         classroomId: numericClassroomId!,
         date: selectedDate,
+        periodNumber: numericPeriod,
+        subjectId: numericSubject,
         records,
       });
     },
@@ -150,6 +202,8 @@ export function AttendancePage() {
 
   const handleClassroomChange = (value: string) => {
     setSelectedClassroomId(value);
+    setSelectedPeriod('');
+    setSelectedSubjectId('');
     const nextParams = new URLSearchParams(searchParams);
     if (value) nextParams.set('classroomId', value);
     else nextParams.delete('classroomId');
@@ -170,9 +224,7 @@ export function AttendancePage() {
     [classAttendance],
   );
 
-  const selectedClassName =
-    classes.find((c) => String(c.classroomId) === selectedClassroomId)?.classroomName || 'Class';
-
+  const selectedClassName = currentClass?.classroomName || 'Class';
   const alreadyRecordedForDate = recordsForDate.length > 0;
 
   return (
@@ -183,7 +235,20 @@ export function AttendancePage() {
         </div>
       ) : null}
 
-      {/* Daily Roll Call Card */}
+      {lockedPeriod ? (
+        <div
+          role="status"
+          className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 flex items-center gap-2.5 text-xs text-amber-900"
+        >
+          <Lock className="w-4 h-4 text-amber-700 shrink-0" />
+          <span>
+            Attendance for <strong>{lockedPeriod.name}</strong> ({formatIsoDate(lockedPeriod.startDate)} –{' '}
+            {formatIsoDate(lockedPeriod.endDate)}) is locked by administration. Teachers cannot modify records in locked periods.
+          </span>
+        </div>
+      ) : null}
+
+      {/* Roll Call Card */}
       <div className="bg-white border border-slate-200/80 rounded-xl overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -192,12 +257,12 @@ export function AttendancePage() {
             </div>
             <div>
               <h2 className="font-display font-semibold text-sm text-slate-900">
-                Daily Roll Call — {selectedClassName}
+                {isPerPeriodClass ? 'Period Roll Call' : 'Daily Roll Call'} — {selectedClassName}
               </h2>
               <p className="text-xs text-slate-500">
                 {alreadyRecordedForDate
-                  ? `Attendance recorded for ${formatIsoDate(selectedDate)} · saving updates existing records without duplicates`
-                  : `Mark Present, Absent, or Late for ${formatIsoDate(selectedDate)}`}
+                  ? `Attendance recorded for ${formatIsoDate(selectedDate)}${numericPeriod ? ` · Period ${numericPeriod}` : ''} · saving updates existing records`
+                  : `Mark Present, Late, Absent, or Excused for ${formatIsoDate(selectedDate)}`}
               </p>
             </div>
           </div>
@@ -206,7 +271,7 @@ export function AttendancePage() {
             <Button
               variant="secondary"
               size="sm"
-              disabled={roster.length === 0}
+              disabled={roster.length === 0 || Boolean(lockedPeriod)}
               onClick={markAllPresent}
             >
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
@@ -225,6 +290,7 @@ export function AttendancePage() {
                     Student: st.fullName,
                     Classroom: selectedClassName,
                     Date: selectedDate,
+                    Period: numericPeriod ? `Period ${numericPeriod}` : 'Daily',
                     Status: draftStatuses[st.id] || 'PRESENT',
                     Notes: draftNotes[st.id] || '',
                   })),
@@ -236,7 +302,7 @@ export function AttendancePage() {
             </Button>
 
             <Button
-              disabled={roster.length === 0 || !selectedClassroomId || !selectedDate}
+              disabled={roster.length === 0 || !selectedClassroomId || !selectedDate || Boolean(lockedPeriod)}
               isLoading={saveMutation.isPending}
               onClick={() => saveMutation.mutate()}
             >
@@ -250,8 +316,8 @@ export function AttendancePage() {
           </div>
         </div>
 
-        {/* Classroom & Date Selectors + Summary Tally */}
-        <div className="px-5 py-3.5 border-b border-slate-100 flex flex-col md:flex-row md:items-center md:justify-between gap-3 bg-[#FAFBFC]">
+        {/* Classroom, Date & Optional Period Selectors + Summary Tally */}
+        <div className="px-5 py-3.5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 bg-[#FAFBFC]">
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2">
               <label htmlFor="att-classroom" className="text-xs font-medium text-slate-600">
@@ -266,7 +332,7 @@ export function AttendancePage() {
               >
                 {classes.map((c) => (
                   <option key={c.classroomId} value={c.classroomId}>
-                    {c.classroomName} ({c.subjects.map((s) => s.subjectName).join(', ')})
+                    {c.classroomName} ({c.attendanceMode === 'PER_PERIOD' ? 'Per-Period' : 'Daily'})
                   </option>
                 ))}
               </select>
@@ -285,12 +351,59 @@ export function AttendancePage() {
                 className="px-3 py-1.5 text-xs font-medium text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4F5DF5]"
               />
             </div>
+
+            {isPerPeriodClass ? (
+              <>
+                <div className="flex items-center gap-2">
+                  <label htmlFor="att-period" className="text-xs font-medium text-slate-600">
+                    Period
+                  </label>
+                  <select
+                    id="att-period"
+                    aria-label="Select period"
+                    value={selectedPeriod}
+                    onChange={(e) => setSelectedPeriod(e.target.value)}
+                    className="px-3 py-1.5 text-xs font-medium text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4F5DF5]"
+                  >
+                    <option value="">Daily Homeroom</option>
+                    {[1, 2, 3, 4, 5, 6, 7, 8].map((p) => (
+                      <option key={p} value={String(p)}>
+                        Period {p}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {currentClass && currentClass.subjects.length > 0 ? (
+                  <div className="flex items-center gap-2">
+                    <label htmlFor="att-subject" className="text-xs font-medium text-slate-600">
+                      Subject
+                    </label>
+                    <select
+                      id="att-subject"
+                      aria-label="Select subject"
+                      value={selectedSubjectId}
+                      onChange={(e) => setSelectedSubjectId(e.target.value)}
+                      className="px-3 py-1.5 text-xs font-medium text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4F5DF5]"
+                    >
+                      <option value="">General</option>
+                      {currentClass.subjects.map((sub) => (
+                        <option key={sub.subjectId} value={sub.subjectId}>
+                          {sub.subjectName}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : null}
+              </>
+            ) : null}
           </div>
 
           <div className="flex flex-wrap items-center gap-4 text-xs tabular-nums">
             <span className="text-emerald-700 font-medium">Present: {summary.present}</span>
             <span className="text-amber-700 font-medium">Late: {summary.late}</span>
             <span className="text-red-700 font-medium">Absent: {summary.absent}</span>
+            <span className="text-slate-600 font-medium">Excused: {summary.excused}</span>
             <span className="text-slate-500">Total: {summary.total}</span>
           </div>
         </div>
@@ -353,6 +466,7 @@ export function AttendancePage() {
                               <button
                                 key={opt.value}
                                 type="button"
+                                disabled={Boolean(lockedPeriod)}
                                 aria-label={`Mark ${st.fullName} ${opt.label}`}
                                 aria-pressed={active}
                                 onClick={() =>
@@ -362,7 +476,7 @@ export function AttendancePage() {
                                   }))
                                 }
                                 className={cn(
-                                  'px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap',
+                                  'px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap disabled:opacity-60',
                                   active
                                     ? opt.activeClass
                                     : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50',
@@ -377,6 +491,7 @@ export function AttendancePage() {
                       <td className="py-3 px-5">
                         <input
                           type="text"
+                          disabled={Boolean(lockedPeriod)}
                           aria-label={`Notes for ${st.fullName}`}
                           value={draftNotes[st.id] ?? ''}
                           onChange={(e) =>
@@ -386,7 +501,7 @@ export function AttendancePage() {
                             }))
                           }
                           placeholder="Optional note..."
-                          className="w-full min-w-[160px] px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4F5DF5]"
+                          className="w-full min-w-[160px] px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4F5DF5] disabled:bg-slate-50"
                         />
                       </td>
                     </tr>
@@ -427,6 +542,7 @@ export function AttendancePage() {
                   <th className="py-3 px-4">Present</th>
                   <th className="py-3 px-4">Late</th>
                   <th className="py-3 px-4">Absent</th>
+                  <th className="py-3 px-4">Excused</th>
                   <th className="py-3 px-4">Recorded</th>
                   <th className="py-3 px-5 text-right">Action</th>
                 </tr>
@@ -453,6 +569,9 @@ export function AttendancePage() {
                       </td>
                       <td className="py-3 px-4 text-red-700 font-medium tabular-nums">
                         {entry.absent}
+                      </td>
+                      <td className="py-3 px-4 text-slate-600 font-medium tabular-nums">
+                        {entry.excused}
                       </td>
                       <td className="py-3 px-4 text-slate-600 tabular-nums">
                         {entry.total} students
