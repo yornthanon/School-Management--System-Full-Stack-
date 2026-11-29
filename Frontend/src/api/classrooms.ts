@@ -15,6 +15,10 @@ export const classroomsApi = {
     const {data} = await apiClient.get<PageResponse<Classroom>>('/classrooms', {params});
     return data;
   },
+  getById: async (id: number): Promise<Classroom> => {
+    const {data} = await apiClient.get<Classroom>(`/classrooms/${id}`);
+    return data;
+  },
   count: async (): Promise<{count: number}> => {
     const {data} = await apiClient.get<{count: number}>('/classrooms/count');
     return data;
@@ -54,6 +58,12 @@ export const classroomsApi = {
   assignTeacher: async (classroomSubjectId: number, teacherId: number) => {
     const {data} = await apiClient.put<ClassroomSubject>(
       `/classroom-subjects/${classroomSubjectId}/teacher/${teacherId}`,
+    );
+    return data;
+  },
+  unassignTeacher: async (classroomSubjectId: number) => {
+    const {data} = await apiClient.delete<ClassroomSubject>(
+      `/classroom-subjects/${classroomSubjectId}/teacher`,
     );
     return data;
   },

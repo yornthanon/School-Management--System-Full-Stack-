@@ -1,5 +1,6 @@
 import {useState} from 'react';
 import {getAvatarUrl, getInitials} from '@/src/lib/avatars';
+import {km} from '@/src/lib/i18n/km';
 import {cn} from '@/src/lib/utils';
 
 interface AvatarProps {
@@ -19,7 +20,7 @@ export function Avatar({name, indexOrRole, size = 'sm', className}: AvatarProps)
   if (failed) {
     return (
       <div
-        aria-label={name || 'User avatar'}
+        aria-label={name || km.common.userAvatar}
         className={cn(
           'rounded-full bg-[#EEF1FF] text-[#4F5DF5] font-semibold flex items-center justify-center shrink-0 select-none',
           sizeClass,
@@ -34,7 +35,7 @@ export function Avatar({name, indexOrRole, size = 'sm', className}: AvatarProps)
   return (
     <img
       src={src}
-      alt={name || 'User portrait'}
+      alt={name || km.common.userAvatar}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
       className={cn('rounded-full object-cover shrink-0 bg-slate-100', sizeClass, className)}

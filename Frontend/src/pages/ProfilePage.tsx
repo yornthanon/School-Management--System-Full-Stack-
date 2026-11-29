@@ -1,9 +1,10 @@
-import {useMutation} from '@tanstack/react-query';
+import {useMutation, useQuery} from '@tanstack/react-query';
 import {useForm} from 'react-hook-form';
 import {z} from 'zod';
 import {zodResolver} from '@hookform/resolvers/zod';
-import {Lock, UserCog} from 'lucide-react';
+import {GraduationCap, Lock, UserCog} from 'lucide-react';
 import {toast} from 'sonner';
+import {studentApi} from '@/src/api/student';
 import {usersApi} from '@/src/api/users';
 import {Avatar} from '@/src/components/ui/Avatar';
 import {useAuth} from '@/src/hooks/useAuth';
@@ -29,7 +30,13 @@ type ProfileValues = z.infer<typeof profileSchema>;
 type PasswordValues = z.infer<typeof passwordSchema>;
 
 export function ProfilePage() {
-  const {user, refreshUser} = useAuth();
+  const {user} = useAuth();
+
+  const {data: studentInfo} = useQuery({
+    queryKey: ['student', 'me'],
+    queryFn: studentApi.getMe,
+    enabled: user?.role === 'STUDENT',
+  });
 
   const profileForm = useForm<ProfileValues>({
     resolver: zodResolver(profileSchema),
@@ -51,7 +58,6 @@ export function ProfilePage() {
   const profileMutation = useMutation({
     mutationFn: (vals: ProfileValues) => usersApi.updateMe(vals),
     onSuccess: async () => {
-      await refreshUser();
       toast.success('Profile updated');
     },
     onError: (err) => {
@@ -83,6 +89,42 @@ export function ProfilePage() {
 
   return (
     <div className="max-w-3xl space-y-6">
+      {user?.role === 'STUDENT' && studentInfo ? (
+        <div className="bg-white border border-slate-200/80 rounded-xl p-6">
+          <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 mb-4">
+            <GraduationCap className="w-4 h-4 text-[#4F5DF5]" />
+            <span>Student Enrollment Record</span>
+          </div>
+          <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+            <div>
+              <dt className="text-slate-500">Student ID</dt>
+              <dd className="mt-1 font-mono font-semibold text-slate-900 tabular-nums">
+                {studentInfo.studentCode}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-slate-500">Enrolled Classroom</dt>
+              <dd className="mt-1 font-medium text-slate-900">{studentInfo.classroomName}</dd>
+            </div>
+            <div>
+              <dt className="text-slate-500">Grade Level</dt>
+              <dd className="mt-1 font-medium text-slate-900">Grade {studentInfo.gradeLevel}</dd>
+            </div>
+            <div>
+              <dt className="text-slate-500">Guardian Contact</dt>
+              <dd className="mt-1 font-medium text-slate-900">
+                {studentInfo.guardianName ? `${studentInfo.guardianName}` : '-'}{' '}
+                {studentInfo.guardianPhone ? (
+                  <span className="text-slate-500 font-mono tabular-nums">
+                    ({studentInfo.guardianPhone})
+                  </span>
+                ) : null}
+              </dd>
+            </div>
+          </dl>
+        </div>
+      ) : null}
+
       {/* Profile Details Card */}
       <div className="bg-white border border-slate-200/80 rounded-xl p-6">
         <div className="flex items-center gap-4 pb-5 border-b border-slate-100">

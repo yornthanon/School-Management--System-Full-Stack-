@@ -3,41 +3,79 @@ import {useNavigate} from 'react-router-dom';
 import {toast} from 'sonner';
 import {authApi} from '@/src/api/auth';
 import {registerAuthHandlers, setAuthToken} from '@/src/api/axios';
+import {km} from '@/src/lib/i18n/km';
 import type {Role, User} from '@/src/types';
+
+const TOKEN_STORAGE_KEY = 'scholara.auth.token';
+const USER_STORAGE_KEY = 'scholara.auth.user';
 
 interface AuthContextValue {
   user: User | null;
   token: string | null;
   isLoading: boolean;
-  needsAdminSetup: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (payload: {
-    username: string;
-    email: string;
-    password: string;
-    fullName: string;
-  }) => Promise<void>;
-  setupAdmin: (payload: {
-    username: string;
-    email: string;
-    password: string;
-    fullName: string;
-  }) => Promise<void>;
-  logout: () => Promise<void>;
-  refreshUser: () => Promise<void>;
+  login: (username: string, password: string) => Promise<User>;
+  logout: () => void;
   hasRole: (roles: Role[]) => boolean;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+function normalizeStoredRole(rawRole: unknown): Role | null {
+  const upper = String(rawRole ?? '').trim().toUpperCase();
+  if (upper === 'ADMIN' || upper === 'TEACHER' || upper === 'STUDENT') {
+    return upper;
+  }
+  return null;
+}
+
+function readStoredSession(): {token: string | null; user: User | null} {
+  try {
+    const storedToken = sessionStorage.getItem(TOKEN_STORAGE_KEY);
+    const storedUserRaw = sessionStorage.getItem(USER_STORAGE_KEY);
+    if (!storedToken || !storedUserRaw) {
+      return {token: null, user: null};
+    }
+    const parsedUser = JSON.parse(storedUserRaw) as Partial<User>;
+    const role = normalizeStoredRole(parsedUser.role);
+    if (!role || typeof parsedUser.id !== 'number' || typeof parsedUser.username !== 'string') {
+      sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+      sessionStorage.removeItem(USER_STORAGE_KEY);
+      return {token: null, user: null};
+    }
+    return {
+      token: storedToken,
+      user: {
+        id: parsedUser.id,
+        username: parsedUser.username,
+        fullName: parsedUser.fullName ?? parsedUser.username,
+        email: parsedUser.email ?? '',
+        role,
+        active: parsedUser.active,
+        createdAt: parsedUser.createdAt,
+      },
+    };
+  } catch {
+    return {token: null, user: null};
+  }
+}
+
 export function AuthProvider({children}: {children: React.ReactNode}) {
   const navigate = useNavigate();
-  const [user, setUser] = useState<User | null>(null);
-  const [token, setToken] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [needsAdminSetup, setNeedsAdminSetup] = useState(false);
+  const [initialSession] = useState(() => {
+    const session = readStoredSession();
+    if (session.token) {
+      setAuthToken(session.token);
+    }
+    return session;
+  });
+
+  const [user, setUser] = useState<User | null>(initialSession.user);
+  const [token, setToken] = useState<string | null>(initialSession.token);
+  const isLoading = false;
 
   const clearSession = useCallback(() => {
+    sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    sessionStorage.removeItem(USER_STORAGE_KEY);
     setAuthToken(null);
     setToken(null);
     setUser(null);
@@ -47,7 +85,7 @@ export function AuthProvider({children}: {children: React.ReactNode}) {
     registerAuthHandlers({
       onUnauthorized: () => {
         clearSession();
-        toast.error('Your session expired. Please sign in again.');
+        toast.error(km.auth.sessionExpired);
         navigate('/login', {replace: true});
       },
       onForbidden: () => {
@@ -56,74 +94,20 @@ export function AuthProvider({children}: {children: React.ReactNode}) {
     });
   }, [clearSession, navigate]);
 
-  useEffect(() => {
-    let active = true;
-    async function bootstrap() {
-      try {
-        const [statusRes, sessionRes] = await Promise.all([
-          authApi.getBootstrapStatus(),
-          authApi.getSession(),
-        ]);
-        if (!active) return;
-        setNeedsAdminSetup(Boolean(statusRes?.needsAdminSetup));
-        if (sessionRes?.token && sessionRes?.user) {
-          setAuthToken(sessionRes.token);
-          setToken(sessionRes.token);
-          setUser(sessionRes.user);
-        }
-      } finally {
-        if (active) setIsLoading(false);
-      }
-    }
-    bootstrap();
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const login = useCallback(async (email: string, password: string) => {
-    const res = await authApi.login({email, password});
+  const login = useCallback(async (username: string, password: string): Promise<User> => {
+    const res = await authApi.login({username, password});
+    sessionStorage.setItem(TOKEN_STORAGE_KEY, res.token);
+    sessionStorage.setItem(USER_STORAGE_KEY, JSON.stringify(res.user));
     setAuthToken(res.token);
     setToken(res.token);
     setUser(res.user);
-    setNeedsAdminSetup(false);
+    return res.user;
   }, []);
 
-  const register = useCallback(
-    async (payload: {username: string; email: string; password: string; fullName: string}) => {
-      const res = await authApi.register(payload);
-      setAuthToken(res.token);
-      setToken(res.token);
-      setUser(res.user);
-    },
-    [],
-  );
-
-  const setupAdmin = useCallback(
-    async (payload: {username: string; email: string; password: string; fullName: string}) => {
-      const res = await authApi.setupAdmin(payload);
-      setAuthToken(res.token);
-      setToken(res.token);
-      setUser(res.user);
-      setNeedsAdminSetup(false);
-    },
-    [],
-  );
-
-  const logout = useCallback(async () => {
-    try {
-      await authApi.logout();
-    } catch {
-      // Ignore network errors on stateless logout
-    }
+  const logout = useCallback(() => {
     clearSession();
     navigate('/login', {replace: true});
   }, [clearSession, navigate]);
-
-  const refreshUser = useCallback(async () => {
-    const fresh = await authApi.me();
-    setUser(fresh);
-  }, []);
 
   const hasRole = useCallback(
     (roles: Role[]) => {
@@ -139,12 +123,8 @@ export function AuthProvider({children}: {children: React.ReactNode}) {
         user,
         token,
         isLoading,
-        needsAdminSetup,
         login,
-        register,
-        setupAdmin,
         logout,
-        refreshUser,
         hasRole,
       }}
     >

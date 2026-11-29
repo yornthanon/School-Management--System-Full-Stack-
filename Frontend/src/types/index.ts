@@ -179,3 +179,90 @@ export interface Announcement {
   publishedDate: string;
   pinned: boolean;
 }
+
+export interface ClassroomOccupancySummary {
+  id: number;
+  name: string;
+  grade: string;
+  roomNumber: string;
+  homeroomTeacherName: string;
+  enrolled: number;
+  capacity: number;
+}
+
+export interface DashboardStats {
+  totalStudents: number;
+  activeStudents: number;
+  totalTeachers: number;
+  activeTeachers: number;
+  totalSubjects: number;
+  totalClassrooms: number;
+  totalEnrollments: number;
+  activeEnrollments: number;
+  totalCapacity: number;
+  totalUsers: number;
+  attendanceSummary: {
+    present: number;
+    late: number;
+    absent: number;
+    excused: number;
+    total: number;
+    rate: number;
+  };
+  classroomOccupancy: ClassroomOccupancySummary[];
+}
+
+export interface TeacherClassSubject {
+  classroomSubjectId: number;
+  subjectId: number;
+  subjectCode: string;
+  subjectName: string;
+  schedule: string;
+}
+
+export interface TeacherClassSummary {
+  classroomId: number;
+  classroomName: string;
+  grade: string;
+  academicYear: string;
+  roomNumber: string;
+  capacity: number;
+  studentCount: number;
+  subjects: TeacherClassSubject[];
+}
+
+export interface TeacherStudentRosterItem {
+  id: number;
+  studentCode: string;
+  fullName: string;
+  email: string;
+  gradeLevel: string;
+  guardianName: string;
+  guardianPhone: string;
+  avatarIndex?: number;
+  enrolledDate: string;
+}
+
+export interface StudentAttendanceSummary {
+  month: string | null;
+  total: number;
+  present: number;
+  late: number;
+  absent: number;
+  excused: number;
+  attended: number;
+  attendanceRate: number;
+}
+
+export interface StudentProfileResponse extends Student {
+  enrolledClassrooms: Array<{
+    enrollmentId: number;
+    classroomId: number;
+    classroomName: string;
+    grade: string;
+    academicYear: string;
+    enrolledDate: string;
+    status: string;
+  }>;
+}
+

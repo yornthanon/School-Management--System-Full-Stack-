@@ -234,10 +234,10 @@ export function createApiRouter(): Router {
   router.get('/auth/session', (req, res) => {
     const {token, user} = extractTokenAndUser(req);
     if (!user || !token) {
-      res.status(401).json({authenticated: false});
+      res.json({authenticated: false, token: null, user: null});
       return;
     }
-    res.json({token, user});
+    res.json({authenticated: true, token, user});
   });
 
   // ========================
@@ -275,6 +275,20 @@ export function createApiRouter(): Router {
         return;
       }
       user.email = cleanEmail;
+    }
+    if (user.role === 'TEACHER') {
+      const teacher = findTeacherForUser(user);
+      if (teacher) {
+        teacher.fullName = user.fullName;
+        teacher.email = user.email;
+      }
+    }
+    if (user.role === 'STUDENT') {
+      const student = findStudentForUser(user);
+      if (student) {
+        student.fullName = user.fullName;
+        student.email = user.email;
+      }
     }
     store.commit();
     res.json(sanitizeUser(user));
@@ -611,6 +625,8 @@ export function createApiRouter(): Router {
       guardianPhone,
       dateOfBirth,
       status,
+      createLogin,
+      password,
     } = req.body ?? {};
     const details: Record<string, string> = {};
     if (!fullName || typeof fullName !== 'string' || !fullName.trim()) {
@@ -621,6 +637,9 @@ export function createApiRouter(): Router {
     }
     if (!username || typeof username !== 'string' || username.trim().length < 3) {
       details.username = 'Username must be at least 3 characters';
+    }
+    if (createLogin && (!password || typeof password !== 'string' || password.length < 6)) {
+      details.password = 'Password must be at least 6 characters';
     }
     if (Object.keys(details).length > 0) {
       sendValidationError(res, req.path, details);
@@ -634,10 +653,37 @@ export function createApiRouter(): Router {
       sendValidationError(res, req.path, {email: 'Student email already exists'});
       return;
     }
+    if (createLogin) {
+      if (db.users.some((u) => u.email.toLowerCase() === cleanEmail)) {
+        sendValidationError(res, req.path, {email: 'A user login with this email already exists'});
+        return;
+      }
+      if (db.users.some((u) => u.username.toLowerCase() === cleanUsername)) {
+        sendValidationError(res, req.path, {username: 'A user login with this username already exists'});
+        return;
+      }
+    }
+
+    let linkedUserId: number | undefined;
+    if (createLogin) {
+      const userId = store.nextId();
+      db.users.push({
+        id: userId,
+        username: cleanUsername,
+        fullName: fullName.trim(),
+        email: cleanEmail,
+        role: 'STUDENT',
+        passwordHash: hashPassword(String(password)),
+        active: true,
+        createdAt: new Date().toISOString(),
+      });
+      linkedUserId = userId;
+    }
 
     const id = store.nextId();
     const student = {
       id,
+      userId: linkedUserId,
       studentCode: `S${120 + id}`,
       username: cleanUsername,
       fullName: fullName.trim(),
@@ -667,13 +713,52 @@ export function createApiRouter(): Router {
 
   router.put('/students/:id', requireAuth, requireRole('ADMIN'), (req, res) => {
     const id = Number(req.params.id);
-    const student = store.getState().students.find((s) => s.id === id);
+    const db = store.getState();
+    const student = db.students.find((s) => s.id === id);
     if (!student) {
       sendNotFound(res, req.path, 'Student not found');
       return;
     }
-    const {fullName, email, gradeLevel, guardianName, guardianPhone, dateOfBirth, status} =
-      req.body ?? {};
+    const {
+      fullName,
+      email,
+      gradeLevel,
+      guardianName,
+      guardianPhone,
+      dateOfBirth,
+      status,
+      createLogin,
+      password,
+    } = req.body ?? {};
+    if (createLogin && !student.userId) {
+      if (!password || typeof password !== 'string' || password.length < 6) {
+        sendValidationError(res, req.path, {password: 'Password must be at least 6 characters'});
+        return;
+      }
+      const loginEmail = (email ? String(email) : student.email).trim().toLowerCase();
+      if (db.users.some((u) => u.email.toLowerCase() === loginEmail)) {
+        sendValidationError(res, req.path, {email: 'A user login with this email already exists'});
+        return;
+      }
+      if (db.users.some((u) => u.username.toLowerCase() === student.username.toLowerCase())) {
+        sendValidationError(res, req.path, {
+          username: 'A user login with this username already exists',
+        });
+        return;
+      }
+      const userId = store.nextId();
+      db.users.push({
+        id: userId,
+        username: student.username,
+        fullName: (fullName ? String(fullName) : student.fullName).trim(),
+        email: loginEmail,
+        role: 'STUDENT',
+        passwordHash: hashPassword(String(password)),
+        active: true,
+        createdAt: new Date().toISOString(),
+      });
+      student.userId = userId;
+    }
     if (fullName) student.fullName = String(fullName).trim();
     if (email) student.email = String(email).trim().toLowerCase();
     if (gradeLevel) student.gradeLevel = String(gradeLevel);
@@ -747,6 +832,85 @@ export function createApiRouter(): Router {
     };
   }
 
+  const listEnrollmentsHandler = (req: import('express').Request, res: import('express').Response) => {
+    const db = store.getState();
+    const classroomId = req.query.classroomId ? Number(req.query.classroomId) : null;
+    const statusFilter =
+      typeof req.query.status === 'string' ? req.query.status.trim().toUpperCase() : '';
+    const search = typeof req.query.search === 'string' ? req.query.search.trim().toLowerCase() : '';
+
+    let rows = db.studentClasses.map(enrichEnrollment);
+    if (classroomId) {
+      rows = rows.filter((r) => r.classroomId === classroomId);
+    }
+    if (statusFilter) {
+      rows = rows.filter((r) => r.status === statusFilter);
+    }
+    if (search) {
+      rows = rows.filter(
+        (r) =>
+          r.studentName.toLowerCase().includes(search) ||
+          r.studentCode.toLowerCase().includes(search) ||
+          r.classroomName.toLowerCase().includes(search),
+      );
+    }
+    res.json(paginateAndSort(rows as unknown as Record<string, unknown>[], req));
+  };
+
+  const createEnrollmentHandler = (req: import('express').Request, res: import('express').Response) => {
+    const {studentId, classroomId, enrolledDate} = req.body ?? {};
+    const sid = Number(studentId);
+    const cid = Number(classroomId);
+    const db = store.getState();
+
+    const details: Record<string, string> = {};
+    if (!db.students.some((s) => s.id === sid)) details.studentId = 'Valid student is required';
+    const classroom = db.classrooms.find((c) => c.id === cid);
+    if (!classroom) details.classroomId = 'Valid classroom is required';
+    if (
+      db.studentClasses.some(
+        (sc) => sc.studentId === sid && sc.classroomId === cid && sc.status === 'ENROLLED',
+      )
+    ) {
+      details.classroomId = 'Student is already enrolled in this classroom';
+    } else if (classroom) {
+      const enrolledInRoom = db.studentClasses.filter(
+        (sc) => sc.classroomId === cid && sc.status === 'ENROLLED',
+      ).length;
+      if (enrolledInRoom >= classroom.capacity) {
+        details.classroomId = `Classroom ${classroom.name} is at full capacity (${classroom.capacity})`;
+      }
+    }
+    if (Object.keys(details).length > 0) {
+      sendValidationError(res, req.path, details);
+      return;
+    }
+
+    const record = {
+      id: store.nextId(),
+      studentId: sid,
+      classroomId: cid,
+      enrolledDate: String(enrolledDate || new Date().toISOString().slice(0, 10)),
+      status: 'ENROLLED' as const,
+    };
+    db.studentClasses.push(record);
+    store.commit();
+    res.status(201).json(enrichEnrollment(record));
+  };
+
+  const deleteEnrollmentHandler = (req: import('express').Request, res: import('express').Response) => {
+    const id = Number(req.params.id);
+    const db = store.getState();
+    const idx = db.studentClasses.findIndex((sc) => sc.id === id);
+    if (idx === -1) {
+      sendNotFound(res, req.path, 'Enrollment not found');
+      return;
+    }
+    db.studentClasses.splice(idx, 1);
+    store.commit();
+    res.json({message: 'Enrollment removed'});
+  };
+
   router.get('/student-classes/count', requireAuth, (_req, res) => {
     res.json({count: store.getState().studentClasses.length});
   });
@@ -780,10 +944,7 @@ export function createApiRouter(): Router {
     res.json(rows);
   });
 
-  router.get('/student-classes', requireAuth, (req, res) => {
-    const rows = store.getState().studentClasses.map(enrichEnrollment);
-    res.json(paginateAndSort(rows as unknown as Record<string, unknown>[], req));
-  });
+  router.get('/student-classes', requireAuth, listEnrollmentsHandler);
 
   router.get('/student-classes/:id', requireAuth, (req, res) => {
     const id = Number(req.params.id);
@@ -795,51 +956,160 @@ export function createApiRouter(): Router {
     res.json(enrichEnrollment(sc));
   });
 
-  router.post('/student-classes', requireAuth, requireRole('ADMIN'), (req, res) => {
-    const {studentId, classroomId, enrolledDate} = req.body ?? {};
-    const sid = Number(studentId);
+  const createBatchEnrollmentHandler = (
+    req: import('express').Request,
+    res: import('express').Response,
+  ) => {
+    const {studentIds, classroomId, enrolledDate} = req.body ?? {};
     const cid = Number(classroomId);
     const db = store.getState();
-
-    const details: Record<string, string> = {};
-    if (!db.students.some((s) => s.id === sid)) details.studentId = 'Valid student is required';
-    if (!db.classrooms.some((c) => c.id === cid)) details.classroomId = 'Valid classroom is required';
-    if (
-      db.studentClasses.some(
-        (sc) => sc.studentId === sid && sc.classroomId === cid && sc.status === 'ENROLLED',
-      )
-    ) {
-      details.classroomId = 'Student is already enrolled in this classroom';
+    const classroom = db.classrooms.find((c) => c.id === cid);
+    if (!classroom) {
+      sendValidationError(res, req.path, {classroomId: 'Valid classroom is required'});
+      return;
     }
-    if (Object.keys(details).length > 0) {
-      sendValidationError(res, req.path, details);
+    const ids = Array.isArray(studentIds)
+      ? Array.from(new Set(studentIds.map((v) => Number(v)).filter((v) => Number.isFinite(v) && v > 0)))
+      : [];
+    if (ids.length === 0) {
+      sendValidationError(res, req.path, {studentIds: 'Select at least one student to enroll'});
       return;
     }
 
-    const record = {
-      id: store.nextId(),
-      studentId: sid,
-      classroomId: cid,
-      enrolledDate: String(enrolledDate || new Date().toISOString().slice(0, 10)),
-      status: 'ENROLLED' as const,
-    };
-    db.studentClasses.push(record);
-    store.commit();
-    res.status(201).json(enrichEnrollment(record));
-  });
+    const alreadyEnrolledNames: string[] = [];
+    const validIds: number[] = [];
+    for (const sid of ids) {
+      const student = db.students.find((s) => s.id === sid);
+      if (!student) {
+        sendValidationError(res, req.path, {studentIds: 'One or more selected students do not exist'});
+        return;
+      }
+      const exists = db.studentClasses.some(
+        (sc) => sc.studentId === sid && sc.classroomId === cid && sc.status === 'ENROLLED',
+      );
+      if (exists) {
+        alreadyEnrolledNames.push(student.fullName);
+      } else {
+        validIds.push(sid);
+      }
+    }
 
-  router.delete('/student-classes/:id', requireAuth, requireRole('ADMIN'), (req, res) => {
+    if (alreadyEnrolledNames.length > 0) {
+      sendValidationError(res, req.path, {
+        studentIds: `${alreadyEnrolledNames.join(', ')} already enrolled in ${classroom.name}`,
+      });
+      return;
+    }
+
+    const currentInRoom = db.studentClasses.filter(
+      (sc) => sc.classroomId === cid && sc.status === 'ENROLLED',
+    ).length;
+    if (currentInRoom + validIds.length > classroom.capacity) {
+      const remaining = Math.max(0, classroom.capacity - currentInRoom);
+      sendValidationError(res, req.path, {
+        classroomId: `${classroom.name} only has ${remaining} seat(s) left`,
+      });
+      return;
+    }
+
+    const dateStr = String(enrolledDate || new Date().toISOString().slice(0, 10));
+    const created = validIds.map((sid) => {
+      const record = {
+        id: store.nextId(),
+        studentId: sid,
+        classroomId: cid,
+        enrolledDate: dateStr,
+        status: 'ENROLLED' as const,
+      };
+      db.studentClasses.push(record);
+      return enrichEnrollment(record);
+    });
+    store.commit();
+    res.status(201).json(created);
+  };
+
+  const moveEnrollmentHandler = (
+    req: import('express').Request,
+    res: import('express').Response,
+  ) => {
     const id = Number(req.params.id);
+    const targetClassroomId = Number(req.body?.classroomId);
     const db = store.getState();
-    const idx = db.studentClasses.findIndex((sc) => sc.id === id);
-    if (idx === -1) {
+    const record = db.studentClasses.find((sc) => sc.id === id);
+    if (!record) {
       sendNotFound(res, req.path, 'Enrollment not found');
       return;
     }
-    db.studentClasses.splice(idx, 1);
+    const targetClassroom = db.classrooms.find((c) => c.id === targetClassroomId);
+    if (!targetClassroom) {
+      sendValidationError(res, req.path, {classroomId: 'Select a valid target classroom'});
+      return;
+    }
+    if (record.classroomId === targetClassroomId) {
+      sendValidationError(res, req.path, {
+        classroomId: 'Student is already enrolled in this classroom',
+      });
+      return;
+    }
+    if (
+      db.studentClasses.some(
+        (sc) =>
+          sc.id !== id &&
+          sc.studentId === record.studentId &&
+          sc.classroomId === targetClassroomId &&
+          sc.status === 'ENROLLED',
+      )
+    ) {
+      sendValidationError(res, req.path, {
+        classroomId: `Student is already enrolled in ${targetClassroom.name}`,
+      });
+      return;
+    }
+    const targetCount = db.studentClasses.filter(
+      (sc) => sc.classroomId === targetClassroomId && sc.status === 'ENROLLED',
+    ).length;
+    if (targetCount >= targetClassroom.capacity) {
+      sendValidationError(res, req.path, {
+        classroomId: `Classroom ${targetClassroom.name} is at full capacity (${targetClassroom.capacity})`,
+      });
+      return;
+    }
+
+    record.classroomId = targetClassroomId;
     store.commit();
-    res.json({message: 'Enrollment removed'});
+    res.json(enrichEnrollment(record));
+  };
+
+  router.post('/student-classes', requireAuth, requireRole('ADMIN'), createEnrollmentHandler);
+  router.post('/student-classes/batch', requireAuth, requireRole('ADMIN'), createBatchEnrollmentHandler);
+  router.put('/student-classes/:id/move', requireAuth, requireRole('ADMIN'), moveEnrollmentHandler);
+  router.delete('/student-classes/:id', requireAuth, requireRole('ADMIN'), deleteEnrollmentHandler);
+
+  // Feature-named /enrollments routes
+  router.get('/enrollments/count', requireAuth, (_req, res) => {
+    res.json({count: store.getState().studentClasses.length});
   });
+  router.get('/enrollments/student/:studentId', requireAuth, (req, res) => {
+    const studentId = Number(req.params.studentId);
+    const rows = store
+      .getState()
+      .studentClasses.filter((sc) => sc.studentId === studentId)
+      .map(enrichEnrollment);
+    res.json(rows);
+  });
+  router.get('/enrollments/classroom/:classroomId', requireAuth, (req, res) => {
+    const classroomId = Number(req.params.classroomId);
+    const rows = store
+      .getState()
+      .studentClasses.filter((sc) => sc.classroomId === classroomId)
+      .map(enrichEnrollment);
+    res.json(rows);
+  });
+  router.get('/enrollments', requireAuth, listEnrollmentsHandler);
+  router.post('/enrollments', requireAuth, requireRole('ADMIN'), createEnrollmentHandler);
+  router.post('/enrollments/batch', requireAuth, requireRole('ADMIN'), createBatchEnrollmentHandler);
+  router.put('/enrollments/:id/move', requireAuth, requireRole('ADMIN'), moveEnrollmentHandler);
+  router.delete('/enrollments/:id', requireAuth, requireRole('ADMIN'), deleteEnrollmentHandler);
 
   // ========================
   // TEACHERS
@@ -889,8 +1159,18 @@ export function createApiRouter(): Router {
   });
 
   router.post('/teachers', requireAuth, requireRole('ADMIN'), (req, res) => {
-    const {username, fullName, email, subject, department, phone, hireDate, status} =
-      req.body ?? {};
+    const {
+      username,
+      fullName,
+      email,
+      subject,
+      department,
+      phone,
+      hireDate,
+      status,
+      createLogin,
+      password,
+    } = req.body ?? {};
     const details: Record<string, string> = {};
     if (!username || typeof username !== 'string' || username.trim().length < 3) {
       details.username = 'Username must be at least 3 characters';
@@ -904,19 +1184,56 @@ export function createApiRouter(): Router {
     if (!subject || typeof subject !== 'string' || !subject.trim()) {
       details.subject = 'Primary subject is required';
     }
+    if (createLogin && (!password || typeof password !== 'string' || password.length < 6)) {
+      details.password = 'Password must be at least 6 characters';
+    }
     if (Object.keys(details).length > 0) {
       sendValidationError(res, req.path, details);
       return;
     }
 
     const db = store.getState();
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanUsername = username.trim().toLowerCase();
+    if (db.teachers.some((t) => t.email.toLowerCase() === cleanEmail)) {
+      sendValidationError(res, req.path, {email: 'Teacher email already exists'});
+      return;
+    }
+    if (createLogin) {
+      if (db.users.some((u) => u.email.toLowerCase() === cleanEmail)) {
+        sendValidationError(res, req.path, {email: 'A user login with this email already exists'});
+        return;
+      }
+      if (db.users.some((u) => u.username.toLowerCase() === cleanUsername)) {
+        sendValidationError(res, req.path, {username: 'A user login with this username already exists'});
+        return;
+      }
+    }
+
+    let linkedUserId: number | undefined;
+    if (createLogin) {
+      const userId = store.nextId();
+      db.users.push({
+        id: userId,
+        username: cleanUsername,
+        fullName: fullName.trim(),
+        email: cleanEmail,
+        role: 'TEACHER',
+        passwordHash: hashPassword(String(password)),
+        active: true,
+        createdAt: new Date().toISOString(),
+      });
+      linkedUserId = userId;
+    }
+
     const id = store.nextId();
     const teacher = {
       id,
+      userId: linkedUserId,
       teacherCode: `T-${100 + id}`,
-      username: username.trim().toLowerCase(),
+      username: cleanUsername,
       fullName: fullName.trim(),
-      email: email.trim().toLowerCase(),
+      email: cleanEmail,
       subject: subject.trim(),
       department: String(department || 'Academic'),
       phone: String(phone || ''),
@@ -942,12 +1259,52 @@ export function createApiRouter(): Router {
 
   router.put('/teachers/:id', requireAuth, requireRole('ADMIN'), (req, res) => {
     const id = Number(req.params.id);
-    const teacher = store.getState().teachers.find((t) => t.id === id);
+    const db = store.getState();
+    const teacher = db.teachers.find((t) => t.id === id);
     if (!teacher) {
       sendNotFound(res, req.path, 'Teacher not found');
       return;
     }
-    const {fullName, email, subject, department, phone, hireDate, status} = req.body ?? {};
+    const {
+      fullName,
+      email,
+      subject,
+      department,
+      phone,
+      hireDate,
+      status,
+      createLogin,
+      password,
+    } = req.body ?? {};
+    if (createLogin && !teacher.userId) {
+      if (!password || typeof password !== 'string' || password.length < 6) {
+        sendValidationError(res, req.path, {password: 'Password must be at least 6 characters'});
+        return;
+      }
+      const loginEmail = (email ? String(email) : teacher.email).trim().toLowerCase();
+      if (db.users.some((u) => u.email.toLowerCase() === loginEmail)) {
+        sendValidationError(res, req.path, {email: 'A user login with this email already exists'});
+        return;
+      }
+      if (db.users.some((u) => u.username.toLowerCase() === teacher.username.toLowerCase())) {
+        sendValidationError(res, req.path, {
+          username: 'A user login with this username already exists',
+        });
+        return;
+      }
+      const userId = store.nextId();
+      db.users.push({
+        id: userId,
+        username: teacher.username,
+        fullName: (fullName ? String(fullName) : teacher.fullName).trim(),
+        email: loginEmail,
+        role: 'TEACHER',
+        passwordHash: hashPassword(String(password)),
+        active: true,
+        createdAt: new Date().toISOString(),
+      });
+      teacher.userId = userId;
+    }
     if (fullName) teacher.fullName = String(fullName).trim();
     if (email) teacher.email = String(email).trim().toLowerCase();
     if (subject) teacher.subject = String(subject).trim();
@@ -1096,8 +1453,19 @@ export function createApiRouter(): Router {
       sendNotFound(res, req.path, 'Subject not found');
       return;
     }
+    const assignedRooms = db.classroomSubjects.filter((cs) => cs.subjectId === id).length;
+    const gradeEntries = db.grades.filter((g) => g.subjectId === id).length;
+    if (assignedRooms > 0 || gradeEntries > 0) {
+      res.status(409).json({
+        status: 409,
+        error: 'Conflict',
+        message: `Cannot delete "${db.subjects[idx].name}" because it is currently assigned to ${assignedRooms} classroom(s) and ${gradeEntries} grade record(s). Remove those assignments first.`,
+        path: req.path,
+        timestamp: new Date().toISOString(),
+      });
+      return;
+    }
     db.subjects.splice(idx, 1);
-    db.classroomSubjects = db.classroomSubjects.filter((cs) => cs.subjectId !== id);
     store.commit();
     res.json({message: 'Subject deleted'});
   });
@@ -1334,6 +1702,9 @@ export function createApiRouter(): Router {
     const details: Record<string, string> = {};
     if (!db.classrooms.some((c) => c.id === cid)) details.classroomId = 'Valid classroom is required';
     if (!db.subjects.some((s) => s.id === sid)) details.subjectId = 'Valid subject is required';
+    if (db.classroomSubjects.some((cs) => cs.classroomId === cid && cs.subjectId === sid)) {
+      details.subjectId = 'This subject is already assigned to the classroom';
+    }
     if (Object.keys(details).length > 0) {
       sendValidationError(res, req.path, details);
       return;
@@ -1448,8 +1819,13 @@ export function createApiRouter(): Router {
     res.json(rows);
   });
 
-  router.get('/grades/status', requireAuth, (_req, res) => {
-    const grades = store.getState().grades;
+  router.get('/grades/status', requireAuth, (req: AuthenticatedRequest, res) => {
+    const db = store.getState();
+    let grades = db.grades;
+    if (req.currentUser!.role === 'STUDENT') {
+      const own = findStudentForUser(req.currentUser!);
+      grades = own ? grades.filter((g) => g.studentId === own.id) : [];
+    }
     const total = grades.length;
     const avg =
       total > 0
@@ -1461,8 +1837,15 @@ export function createApiRouter(): Router {
     res.json({total, averagePercentage: avg, passingCount: passing});
   });
 
-  router.get('/grades/student/:studentId/average', requireAuth, (req, res) => {
+  router.get('/grades/student/:studentId/average', requireAuth, (req: AuthenticatedRequest, res) => {
     const studentId = Number(req.params.studentId);
+    if (req.currentUser!.role === 'STUDENT') {
+      const own = findStudentForUser(req.currentUser!);
+      if (!own || own.id !== studentId) {
+        res.status(403).json({status: 403, error: 'Forbidden', message: 'You can only view your own grades.'});
+        return;
+      }
+    }
     const rows = store.getState().grades.filter((g) => g.studentId === studentId);
     const average =
       rows.length > 0
@@ -1473,7 +1856,7 @@ export function createApiRouter(): Router {
     res.json({studentId, average, count: rows.length});
   });
 
-  router.get('/grades/subject/:subjectId/average', requireAuth, (req, res) => {
+  router.get('/grades/subject/:subjectId/average', requireAuth, requireRole('ADMIN', 'TEACHER'), (req, res) => {
     const subjectId = Number(req.params.subjectId);
     const rows = store.getState().grades.filter((g) => g.subjectId === subjectId);
     const average =
@@ -1485,8 +1868,15 @@ export function createApiRouter(): Router {
     res.json({subjectId, average, count: rows.length});
   });
 
-  router.get('/grades/student/:studentId/subject/:subjectId', requireAuth, (req, res) => {
+  router.get('/grades/student/:studentId/subject/:subjectId', requireAuth, (req: AuthenticatedRequest, res) => {
     const studentId = Number(req.params.studentId);
+    if (req.currentUser!.role === 'STUDENT') {
+      const own = findStudentForUser(req.currentUser!);
+      if (!own || own.id !== studentId) {
+        res.status(403).json({status: 403, error: 'Forbidden', message: 'You can only view your own grades.'});
+        return;
+      }
+    }
     const subjectId = Number(req.params.subjectId);
     const rows = store
       .getState()
@@ -1495,8 +1885,15 @@ export function createApiRouter(): Router {
     res.json(rows);
   });
 
-  router.get('/grades/student/:studentId/classroom/:classroomId', requireAuth, (req, res) => {
+  router.get('/grades/student/:studentId/classroom/:classroomId', requireAuth, (req: AuthenticatedRequest, res) => {
     const studentId = Number(req.params.studentId);
+    if (req.currentUser!.role === 'STUDENT') {
+      const own = findStudentForUser(req.currentUser!);
+      if (!own || own.id !== studentId) {
+        res.status(403).json({status: 403, error: 'Forbidden', message: 'You can only view your own grades.'});
+        return;
+      }
+    }
     const classroomId = Number(req.params.classroomId);
     const rows = store
       .getState()
@@ -1505,8 +1902,15 @@ export function createApiRouter(): Router {
     res.json(rows);
   });
 
-  router.get('/grades/student/:studentId', requireAuth, (req, res) => {
+  router.get('/grades/student/:studentId', requireAuth, (req: AuthenticatedRequest, res) => {
     const studentId = Number(req.params.studentId);
+    if (req.currentUser!.role === 'STUDENT') {
+      const own = findStudentForUser(req.currentUser!);
+      if (!own || own.id !== studentId) {
+        res.status(403).json({status: 403, error: 'Forbidden', message: 'You can only view your own grades.'});
+        return;
+      }
+    }
     const rows = store
       .getState()
       .grades.filter((g) => g.studentId === studentId)
@@ -1514,7 +1918,7 @@ export function createApiRouter(): Router {
     res.json(rows);
   });
 
-  router.get('/grades/subject/:subjectId', requireAuth, (req, res) => {
+  router.get('/grades/subject/:subjectId', requireAuth, requireRole('ADMIN', 'TEACHER'), (req, res) => {
     const subjectId = Number(req.params.subjectId);
     const rows = store
       .getState()
@@ -1523,7 +1927,7 @@ export function createApiRouter(): Router {
     res.json(rows);
   });
 
-  router.get('/grades/classroom/:classroomId', requireAuth, (req, res) => {
+  router.get('/grades/classroom/:classroomId', requireAuth, requireRole('ADMIN', 'TEACHER'), (req, res) => {
     const classroomId = Number(req.params.classroomId);
     const rows = store
       .getState()
@@ -1569,7 +1973,7 @@ export function createApiRouter(): Router {
     res.json(paginateAndSort(enriched as unknown as Record<string, unknown>[], req));
   });
 
-  router.post('/grades', requireAuth, requireRole('ADMIN', 'TEACHER'), (req, res) => {
+  router.post('/grades', requireAuth, requireRole('ADMIN', 'TEACHER'), (req: AuthenticatedRequest, res) => {
     const {
       studentId,
       classroomId,
@@ -1588,6 +1992,25 @@ export function createApiRouter(): Router {
     const numScore = Number(score);
     const numMax = Number(maxScore) > 0 ? Number(maxScore) : 100;
 
+    let teacherIdForGrade: number | undefined;
+    if (req.currentUser!.role === 'TEACHER') {
+      const teacher = findTeacherForUser(req.currentUser!);
+      if (
+        !teacher ||
+        !db.classroomSubjects.some(
+          (cs) => cs.classroomId === cid && cs.subjectId === subId && cs.teacherId === teacher.id,
+        )
+      ) {
+        res.status(403).json({
+          status: 403,
+          error: 'Forbidden',
+          message: 'You can only grade subjects assigned to you in this classroom.',
+        });
+        return;
+      }
+      teacherIdForGrade = teacher.id;
+    }
+
     const details: Record<string, string> = {};
     if (!db.students.some((s) => s.id === sid)) details.studentId = 'Valid student is required';
     if (!db.classrooms.some((c) => c.id === cid)) details.classroomId = 'Valid classroom is required';
@@ -1595,8 +2018,8 @@ export function createApiRouter(): Router {
     if (!assessmentName || typeof assessmentName !== 'string' || !assessmentName.trim()) {
       details.assessmentName = 'Assessment name is required';
     }
-    if (!Number.isFinite(numScore) || numScore < 0 || numScore > numMax) {
-      details.score = `Score must be between 0 and ${numMax}`;
+    if (!Number.isFinite(numScore) || numScore < 0 || numScore > Math.min(numMax, 100)) {
+      details.score = `Score must be between 0 and ${Math.min(numMax, 100)}`;
     }
     if (Object.keys(details).length > 0) {
       sendValidationError(res, req.path, details);
@@ -1608,6 +2031,7 @@ export function createApiRouter(): Router {
       studentId: sid,
       classroomId: cid,
       subjectId: subId,
+      teacherId: teacherIdForGrade,
       term: String(term || 'Fall 2026'),
       assessmentName: assessmentName.trim(),
       score: numScore,
@@ -1631,18 +2055,46 @@ export function createApiRouter(): Router {
     res.json(enrichGrade(grade));
   });
 
-  router.put('/grades/:id', requireAuth, requireRole('ADMIN', 'TEACHER'), (req, res) => {
+  router.put('/grades/:id', requireAuth, requireRole('ADMIN', 'TEACHER'), (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
-    const grade = store.getState().grades.find((g) => g.id === id);
+    const db = store.getState();
+    const grade = db.grades.find((g) => g.id === id);
     if (!grade) {
       sendNotFound(res, req.path, 'Grade record not found');
       return;
     }
+    if (req.currentUser!.role === 'TEACHER') {
+      const teacher = findTeacherForUser(req.currentUser!);
+      if (
+        !teacher ||
+        !db.classroomSubjects.some(
+          (cs) =>
+            cs.classroomId === grade.classroomId &&
+            cs.subjectId === grade.subjectId &&
+            cs.teacherId === teacher.id,
+        )
+      ) {
+        res.status(403).json({
+          status: 403,
+          error: 'Forbidden',
+          message: 'You can only update grades for classes and subjects you teach.',
+        });
+        return;
+      }
+    }
     const {term, assessmentName, score, maxScore, remarks, gradedDate} = req.body ?? {};
+    const nextMax = maxScore !== undefined && Number(maxScore) > 0 ? Number(maxScore) : grade.maxScore;
+    if (score !== undefined) {
+      const numScore = Number(score);
+      if (!Number.isFinite(numScore) || numScore < 0 || numScore > nextMax) {
+        sendValidationError(res, req.path, {score: `Score must be between 0 and ${nextMax}`});
+        return;
+      }
+      grade.score = numScore;
+    }
     if (term) grade.term = String(term);
     if (assessmentName) grade.assessmentName = String(assessmentName).trim();
-    if (maxScore !== undefined && Number(maxScore) > 0) grade.maxScore = Number(maxScore);
-    if (score !== undefined) grade.score = Number(score);
+    grade.maxScore = nextMax;
     grade.letterGrade = computeLetterGrade(grade.score, grade.maxScore);
     if (remarks !== undefined) grade.remarks = String(remarks);
     if (gradedDate) grade.gradedDate = String(gradedDate);
@@ -1650,13 +2102,33 @@ export function createApiRouter(): Router {
     res.json(enrichGrade(grade));
   });
 
-  router.delete('/grades/:id', requireAuth, requireRole('ADMIN', 'TEACHER'), (req, res) => {
+  router.delete('/grades/:id', requireAuth, requireRole('ADMIN', 'TEACHER'), (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
     const db = store.getState();
     const idx = db.grades.findIndex((g) => g.id === id);
     if (idx === -1) {
       sendNotFound(res, req.path, 'Grade record not found');
       return;
+    }
+    if (req.currentUser!.role === 'TEACHER') {
+      const grade = db.grades[idx];
+      const teacher = findTeacherForUser(req.currentUser!);
+      if (
+        !teacher ||
+        !db.classroomSubjects.some(
+          (cs) =>
+            cs.classroomId === grade.classroomId &&
+            cs.subjectId === grade.subjectId &&
+            cs.teacherId === teacher.id,
+        )
+      ) {
+        res.status(403).json({
+          status: 403,
+          error: 'Forbidden',
+          message: 'You can only delete grades for classes and subjects you teach.',
+        });
+        return;
+      }
     }
     db.grades.splice(idx, 1);
     store.commit();
@@ -1701,14 +2173,19 @@ export function createApiRouter(): Router {
     res.json(rows);
   });
 
-  router.get('/attendance/percentage', requireAuth, (req, res) => {
+  router.get('/attendance/percentage', requireAuth, (req: AuthenticatedRequest, res) => {
     const db = store.getState();
     let list = db.attendance;
-    if (req.query.studentId) {
-      list = list.filter((a) => a.studentId === Number(req.query.studentId));
-    }
-    if (req.query.classroomId) {
-      list = list.filter((a) => a.classroomId === Number(req.query.classroomId));
+    if (req.currentUser!.role === 'STUDENT') {
+      const own = findStudentForUser(req.currentUser!);
+      list = own ? list.filter((a) => a.studentId === own.id) : [];
+    } else {
+      if (req.query.studentId) {
+        list = list.filter((a) => a.studentId === Number(req.query.studentId));
+      }
+      if (req.query.classroomId) {
+        list = list.filter((a) => a.classroomId === Number(req.query.classroomId));
+      }
     }
     const total = list.length;
     const attended = list.filter((a) => a.status === 'PRESENT' || a.status === 'LATE').length;
@@ -1716,19 +2193,31 @@ export function createApiRouter(): Router {
     res.json({total, attended, percentage});
   });
 
-  router.get('/attendance/range', requireAuth, (req, res) => {
+  router.get('/attendance/range', requireAuth, (req: AuthenticatedRequest, res) => {
     const startDate = typeof req.query.startDate === 'string' ? req.query.startDate : '';
     const endDate = typeof req.query.endDate === 'string' ? req.query.endDate : '';
     let list = store.getState().attendance;
+    if (req.currentUser!.role === 'STUDENT') {
+      const own = findStudentForUser(req.currentUser!);
+      list = own ? list.filter((a) => a.studentId === own.id) : [];
+    } else {
+      if (req.query.classroomId) list = list.filter((a) => a.classroomId === Number(req.query.classroomId));
+      if (req.query.studentId) list = list.filter((a) => a.studentId === Number(req.query.studentId));
+    }
     if (startDate) list = list.filter((a) => a.date >= startDate);
     if (endDate) list = list.filter((a) => a.date <= endDate);
-    if (req.query.classroomId) list = list.filter((a) => a.classroomId === Number(req.query.classroomId));
-    if (req.query.studentId) list = list.filter((a) => a.studentId === Number(req.query.studentId));
     res.json(list.map(enrichAttendance));
   });
 
-  router.get('/attendance/student/:studentId/date/:date', requireAuth, (req, res) => {
+  router.get('/attendance/student/:studentId/date/:date', requireAuth, (req: AuthenticatedRequest, res) => {
     const studentId = Number(req.params.studentId);
+    if (req.currentUser!.role === 'STUDENT') {
+      const own = findStudentForUser(req.currentUser!);
+      if (!own || own.id !== studentId) {
+        res.status(403).json({status: 403, error: 'Forbidden', message: 'You can only view your own attendance.'});
+        return;
+      }
+    }
     const rows = store
       .getState()
       .attendance.filter((a) => a.studentId === studentId && a.date === req.params.date)
@@ -1736,7 +2225,7 @@ export function createApiRouter(): Router {
     res.json(rows);
   });
 
-  router.get('/attendance/classroom/:classroomId/date/:date', requireAuth, (req, res) => {
+  router.get('/attendance/classroom/:classroomId/date/:date', requireAuth, requireRole('ADMIN', 'TEACHER'), (req, res) => {
     const classroomId = Number(req.params.classroomId);
     const rows = store
       .getState()
@@ -1745,8 +2234,15 @@ export function createApiRouter(): Router {
     res.json(rows);
   });
 
-  router.get('/attendance/student/:studentId', requireAuth, (req, res) => {
+  router.get('/attendance/student/:studentId', requireAuth, (req: AuthenticatedRequest, res) => {
     const studentId = Number(req.params.studentId);
+    if (req.currentUser!.role === 'STUDENT') {
+      const own = findStudentForUser(req.currentUser!);
+      if (!own || own.id !== studentId) {
+        res.status(403).json({status: 403, error: 'Forbidden', message: 'You can only view your own attendance.'});
+        return;
+      }
+    }
     const rows = store
       .getState()
       .attendance.filter((a) => a.studentId === studentId)
@@ -1754,7 +2250,7 @@ export function createApiRouter(): Router {
     res.json(rows);
   });
 
-  router.get('/attendance/classroom/:classroomId', requireAuth, (req, res) => {
+  router.get('/attendance/classroom/:classroomId', requireAuth, requireRole('ADMIN', 'TEACHER'), (req, res) => {
     const classroomId = Number(req.params.classroomId);
     const rows = store
       .getState()
@@ -1806,6 +2302,21 @@ export function createApiRouter(): Router {
     const cid = Number(classroomId);
     const st = typeof status === 'string' ? (status.toUpperCase() as AttendanceStatus) : 'PRESENT';
 
+    if (req.currentUser!.role === 'TEACHER') {
+      const teacher = findTeacherForUser(req.currentUser!);
+      if (
+        !teacher ||
+        !db.classroomSubjects.some((cs) => cs.classroomId === cid && cs.teacherId === teacher.id)
+      ) {
+        res.status(403).json({
+          status: 403,
+          error: 'Forbidden',
+          message: 'You can only record attendance for classrooms you teach.',
+        });
+        return;
+      }
+    }
+
     const details: Record<string, string> = {};
     if (!db.students.some((s) => s.id === sid)) details.studentId = 'Valid student is required';
     if (!db.classrooms.some((c) => c.id === cid)) details.classroomId = 'Valid classroom is required';
@@ -1816,11 +2327,26 @@ export function createApiRouter(): Router {
       return;
     }
 
+    const cleanDate = date.trim();
+    const existing = db.attendance.find(
+      (a) => a.studentId === sid && a.classroomId === cid && a.date === cleanDate,
+    );
+    if (existing) {
+      existing.status = st;
+      existing.notes = String(notes || '');
+      existing.checkInTime = st === 'ABSENT' ? '-' : String(checkInTime || '08:15 AM');
+      existing.checkOutTime = st === 'ABSENT' ? '-' : String(checkOutTime || '03:15 PM');
+      existing.recordedById = req.currentUser!.id;
+      store.commit();
+      res.json(enrichAttendance(existing));
+      return;
+    }
+
     const record = {
       id: store.nextId(),
       studentId: sid,
       classroomId: cid,
-      date: date.trim(),
+      date: cleanDate,
       checkInTime: st === 'ABSENT' ? '-' : String(checkInTime || '08:15 AM'),
       checkOutTime: st === 'ABSENT' ? '-' : String(checkOutTime || '03:15 PM'),
       status: st,
@@ -1842,12 +2368,29 @@ export function createApiRouter(): Router {
     res.json(enrichAttendance(record));
   });
 
-  router.put('/attendance/:id', requireAuth, requireRole('ADMIN', 'TEACHER'), (req, res) => {
+  router.put('/attendance/:id', requireAuth, requireRole('ADMIN', 'TEACHER'), (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
-    const record = store.getState().attendance.find((a) => a.id === id);
+    const db = store.getState();
+    const record = db.attendance.find((a) => a.id === id);
     if (!record) {
       sendNotFound(res, req.path, 'Attendance record not found');
       return;
+    }
+    if (req.currentUser!.role === 'TEACHER') {
+      const teacher = findTeacherForUser(req.currentUser!);
+      if (
+        !teacher ||
+        !db.classroomSubjects.some(
+          (cs) => cs.classroomId === record.classroomId && cs.teacherId === teacher.id,
+        )
+      ) {
+        res.status(403).json({
+          status: 403,
+          error: 'Forbidden',
+          message: 'You can only update attendance for classrooms you teach.',
+        });
+        return;
+      }
     }
     const {date, checkInTime, checkOutTime, status, notes} = req.body ?? {};
     if (date) record.date = String(date);
@@ -1861,13 +2404,30 @@ export function createApiRouter(): Router {
     res.json(enrichAttendance(record));
   });
 
-  router.delete('/attendance/:id', requireAuth, requireRole('ADMIN', 'TEACHER'), (req, res) => {
+  router.delete('/attendance/:id', requireAuth, requireRole('ADMIN', 'TEACHER'), (req: AuthenticatedRequest, res) => {
     const id = Number(req.params.id);
     const db = store.getState();
     const idx = db.attendance.findIndex((a) => a.id === id);
     if (idx === -1) {
       sendNotFound(res, req.path, 'Attendance record not found');
       return;
+    }
+    if (req.currentUser!.role === 'TEACHER') {
+      const record = db.attendance[idx];
+      const teacher = findTeacherForUser(req.currentUser!);
+      if (
+        !teacher ||
+        !db.classroomSubjects.some(
+          (cs) => cs.classroomId === record.classroomId && cs.teacherId === teacher.id,
+        )
+      ) {
+        res.status(403).json({
+          status: 403,
+          error: 'Forbidden',
+          message: 'You can only delete attendance for classrooms you teach.',
+        });
+        return;
+      }
     }
     db.attendance.splice(idx, 1);
     store.commit();
@@ -2003,6 +2563,687 @@ export function createApiRouter(): Router {
     store.commit();
     res.json({message: 'Announcement deleted'});
   });
+
+  // ========================
+  // TEACHER SCOPED PORTAL API
+  // ========================
+  function getTeacherAssignedClassSubjects(teacherId: number) {
+    const db = store.getState();
+    return db.classroomSubjects.filter((cs) => cs.teacherId === teacherId);
+  }
+
+  router.get('/teacher/classes', requireAuth, requireRole('TEACHER'), (req: AuthenticatedRequest, res) => {
+    const db = store.getState();
+    const teacher = findTeacherForUser(req.currentUser!);
+    if (!teacher) {
+      res.status(403).json({
+        status: 403,
+        error: 'Forbidden',
+        message: 'Teacher profile is not linked to this account.',
+      });
+      return;
+    }
+
+    const assigned = getTeacherAssignedClassSubjects(teacher.id);
+    const byClassroom = new Map<
+      number,
+      {
+        classroomId: number;
+        classroomName: string;
+        grade: string;
+        academicYear: string;
+        roomNumber: string;
+        capacity: number;
+        studentCount: number;
+        subjects: Array<{
+          classroomSubjectId: number;
+          subjectId: number;
+          subjectCode: string;
+          subjectName: string;
+          schedule: string;
+        }>;
+      }
+    >();
+
+    for (const cs of assigned) {
+      const classroom = db.classrooms.find((c) => c.id === cs.classroomId);
+      const subject = db.subjects.find((s) => s.id === cs.subjectId);
+      if (!classroom || !subject) continue;
+
+      if (!byClassroom.has(classroom.id)) {
+        const studentCount = db.studentClasses.filter(
+          (sc) => sc.classroomId === classroom.id && sc.status === 'ENROLLED',
+        ).length;
+        byClassroom.set(classroom.id, {
+          classroomId: classroom.id,
+          classroomName: classroom.name,
+          grade: classroom.grade,
+          academicYear: classroom.academicYear,
+          roomNumber: classroom.roomNumber,
+          capacity: classroom.capacity,
+          studentCount,
+          subjects: [],
+        });
+      }
+
+      byClassroom.get(classroom.id)!.subjects.push({
+        classroomSubjectId: cs.id,
+        subjectId: subject.id,
+        subjectCode: subject.code,
+        subjectName: subject.name,
+        schedule: cs.schedule,
+      });
+    }
+
+    const result = Array.from(byClassroom.values()).sort((a, b) =>
+      a.classroomName.localeCompare(b.classroomName),
+    );
+    res.json(result);
+  });
+
+  router.get(
+    '/teacher/classes/:id/students',
+    requireAuth,
+    requireRole('TEACHER'),
+    (req: AuthenticatedRequest, res) => {
+      const db = store.getState();
+      const classroomId = Number(req.params.id);
+      const teacher = findTeacherForUser(req.currentUser!);
+      if (!teacher) {
+        res.status(403).json({
+          status: 403,
+          error: 'Forbidden',
+          message: 'Teacher profile is not linked to this account.',
+        });
+        return;
+      }
+
+      const teachesRoom = db.classroomSubjects.some(
+        (cs) => cs.classroomId === classroomId && cs.teacherId === teacher.id,
+      );
+      if (!teachesRoom) {
+        res.status(403).json({
+          status: 403,
+          error: 'Forbidden',
+          message: 'You are not assigned to teach in this classroom.',
+        });
+        return;
+      }
+
+      const enrolled = db.studentClasses.filter(
+        (sc) => sc.classroomId === classroomId && sc.status === 'ENROLLED',
+      );
+      const students = enrolled
+        .map((sc) => {
+          const st = db.students.find((s) => s.id === sc.studentId);
+          if (!st) return null;
+          return {
+            id: st.id,
+            studentCode: st.studentCode,
+            fullName: st.fullName,
+            email: st.email,
+            gradeLevel: st.gradeLevel,
+            guardianName: st.guardianName,
+            guardianPhone: st.guardianPhone,
+            avatarIndex: st.avatarIndex,
+            enrolledDate: sc.enrolledDate,
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => Boolean(x))
+        .sort((a, b) => a.fullName.localeCompare(b.fullName));
+
+      res.json(students);
+    },
+  );
+
+  router.get(
+    '/teacher/attendance',
+    requireAuth,
+    requireRole('TEACHER'),
+    (req: AuthenticatedRequest, res) => {
+      const db = store.getState();
+      const teacher = findTeacherForUser(req.currentUser!);
+      if (!teacher) {
+        res.status(403).json({
+          status: 403,
+          error: 'Forbidden',
+          message: 'Teacher profile is not linked to this account.',
+        });
+        return;
+      }
+
+      const allowedClassroomIds = new Set(
+        getTeacherAssignedClassSubjects(teacher.id).map((cs) => cs.classroomId),
+      );
+      const classroomIdParam = req.query.classroomId ? Number(req.query.classroomId) : null;
+      const dateParam = typeof req.query.date === 'string' ? req.query.date.trim() : '';
+
+      if (classroomIdParam !== null && !allowedClassroomIds.has(classroomIdParam)) {
+        res.status(403).json({
+          status: 403,
+          error: 'Forbidden',
+          message: 'You can only view attendance for classes you teach.',
+        });
+        return;
+      }
+
+      let rows = db.attendance.filter((a) => allowedClassroomIds.has(a.classroomId));
+      if (classroomIdParam !== null) {
+        rows = rows.filter((a) => a.classroomId === classroomIdParam);
+      }
+      if (dateParam) {
+        rows = rows.filter((a) => a.date === dateParam);
+      }
+
+      const enriched = rows
+        .map(enrichAttendance)
+        .sort((a, b) => b.date.localeCompare(a.date) || a.studentName.localeCompare(b.studentName));
+      res.json(enriched);
+    },
+  );
+
+  router.put(
+    '/teacher/attendance',
+    requireAuth,
+    requireRole('TEACHER'),
+    (req: AuthenticatedRequest, res) => {
+      const db = store.getState();
+      const teacher = findTeacherForUser(req.currentUser!);
+      if (!teacher) {
+        res.status(403).json({
+          status: 403,
+          error: 'Forbidden',
+          message: 'Teacher profile is not linked to this account.',
+        });
+        return;
+      }
+
+      const {classroomId, date, records} = req.body ?? {};
+      const cid = Number(classroomId);
+      const cleanDate = typeof date === 'string' ? date.trim() : '';
+
+      if (!db.classrooms.some((c) => c.id === cid)) {
+        sendValidationError(res, req.path, {classroomId: 'Valid classroom is required'});
+        return;
+      }
+
+      const teachesRoom = db.classroomSubjects.some(
+        (cs) => cs.classroomId === cid && cs.teacherId === teacher.id,
+      );
+      if (!teachesRoom) {
+        res.status(403).json({
+          status: 403,
+          error: 'Forbidden',
+          message: 'You are not assigned to take attendance for this classroom.',
+        });
+        return;
+      }
+
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
+        sendValidationError(res, req.path, {date: 'Valid date (YYYY-MM-DD) is required'});
+        return;
+      }
+
+      if (!Array.isArray(records) || records.length === 0) {
+        sendValidationError(res, req.path, {records: 'At least one student attendance entry is required'});
+        return;
+      }
+
+      const enrolledStudentIds = new Set(
+        db.studentClasses
+          .filter((sc) => sc.classroomId === cid && sc.status === 'ENROLLED')
+          .map((sc) => sc.studentId),
+      );
+
+      for (const item of records) {
+        const sid = Number(item?.studentId);
+        const st = typeof item?.status === 'string' ? item.status.toUpperCase() : '';
+        if (!enrolledStudentIds.has(sid)) {
+          sendValidationError(res, req.path, {
+            records: `Student #${sid} is not enrolled in this classroom`,
+          });
+          return;
+        }
+        if (!VALID_ATTENDANCE.includes(st as AttendanceStatus)) {
+          sendValidationError(res, req.path, {
+            records: 'Status must be PRESENT, ABSENT, LATE, or EXCUSED',
+          });
+          return;
+        }
+      }
+
+      let updatedCount = 0;
+      let createdCount = 0;
+      const savedRecords = [];
+
+      for (const item of records) {
+        const sid = Number(item.studentId);
+        const st = String(item.status).toUpperCase() as AttendanceStatus;
+        const notes = typeof item.notes === 'string' ? item.notes.trim() : '';
+
+        // Enforce 1 record per student + classroom + date
+        const existing = db.attendance.find(
+          (a) => a.studentId === sid && a.classroomId === cid && a.date === cleanDate,
+        );
+        if (existing) {
+          existing.status = st;
+          existing.notes = notes;
+          existing.checkInTime = st === 'ABSENT' ? '-' : existing.checkInTime === '-' ? '08:15 AM' : existing.checkInTime;
+          existing.checkOutTime = st === 'ABSENT' ? '-' : existing.checkOutTime === '-' ? '03:15 PM' : existing.checkOutTime;
+          existing.recordedById = req.currentUser!.id;
+          updatedCount += 1;
+          savedRecords.push(enrichAttendance(existing));
+        } else {
+          const rec = {
+            id: store.nextId(),
+            studentId: sid,
+            classroomId: cid,
+            date: cleanDate,
+            checkInTime: st === 'ABSENT' ? '-' : st === 'LATE' ? '08:35 AM' : '08:15 AM',
+            checkOutTime: st === 'ABSENT' ? '-' : '03:15 PM',
+            status: st,
+            notes,
+            recordedById: req.currentUser!.id,
+          };
+          db.attendance.unshift(rec);
+          createdCount += 1;
+          savedRecords.push(enrichAttendance(rec));
+        }
+      }
+
+      store.commit();
+      res.json({updatedCount, createdCount, records: savedRecords});
+    },
+  );
+
+  router.get(
+    '/teacher/grades',
+    requireAuth,
+    requireRole('TEACHER'),
+    (req: AuthenticatedRequest, res) => {
+      const db = store.getState();
+      const teacher = findTeacherForUser(req.currentUser!);
+      if (!teacher) {
+        res.status(403).json({
+          status: 403,
+          error: 'Forbidden',
+          message: 'Teacher profile is not linked to this account.',
+        });
+        return;
+      }
+
+      const assigned = getTeacherAssignedClassSubjects(teacher.id);
+      const allowedPairSet = new Set(assigned.map((cs) => `${cs.classroomId}:${cs.subjectId}`));
+      const allowedClassSet = new Set(assigned.map((cs) => cs.classroomId));
+
+      const classroomIdParam = req.query.classroomId ? Number(req.query.classroomId) : null;
+      const subjectIdParam = req.query.subjectId ? Number(req.query.subjectId) : null;
+      const assessmentParam =
+        typeof req.query.assessmentName === 'string' ? req.query.assessmentName.trim() : '';
+
+      if (classroomIdParam !== null && subjectIdParam !== null) {
+        if (!allowedPairSet.has(`${classroomIdParam}:${subjectIdParam}`)) {
+          res.status(403).json({
+            status: 403,
+            error: 'Forbidden',
+            message: 'You can only view grades for subjects you teach in this classroom.',
+          });
+          return;
+        }
+      } else if (classroomIdParam !== null && !allowedClassSet.has(classroomIdParam)) {
+        res.status(403).json({
+          status: 403,
+          error: 'Forbidden',
+          message: 'You are not assigned to this classroom.',
+        });
+        return;
+      }
+
+      let rows = db.grades.filter((g) => allowedPairSet.has(`${g.classroomId}:${g.subjectId}`));
+      if (classroomIdParam !== null) {
+        rows = rows.filter((g) => g.classroomId === classroomIdParam);
+      }
+      if (subjectIdParam !== null) {
+        rows = rows.filter((g) => g.subjectId === subjectIdParam);
+      }
+      if (assessmentParam) {
+        const lower = assessmentParam.toLowerCase();
+        rows = rows.filter((g) => g.assessmentName.toLowerCase() === lower);
+      }
+
+      res.json(rows.map(enrichGrade));
+    },
+  );
+
+  router.put(
+    '/teacher/grades',
+    requireAuth,
+    requireRole('TEACHER'),
+    (req: AuthenticatedRequest, res) => {
+      const db = store.getState();
+      const teacher = findTeacherForUser(req.currentUser!);
+      if (!teacher) {
+        res.status(403).json({
+          status: 403,
+          error: 'Forbidden',
+          message: 'Teacher profile is not linked to this account.',
+        });
+        return;
+      }
+
+      const {classroomId, subjectId, assessmentName, term, gradedDate, records} = req.body ?? {};
+      const cid = Number(classroomId);
+      const sid = Number(subjectId);
+      const cleanAssessment = typeof assessmentName === 'string' ? assessmentName.trim() : '';
+
+      const teachesPair = db.classroomSubjects.some(
+        (cs) => cs.classroomId === cid && cs.subjectId === sid && cs.teacherId === teacher.id,
+      );
+      if (!teachesPair) {
+        res.status(403).json({
+          status: 403,
+          error: 'Forbidden',
+          message: 'You can only enter grades for classes and subjects assigned to you.',
+        });
+        return;
+      }
+
+      const details: Record<string, string> = {};
+      if (!cleanAssessment) details.assessmentName = 'Exam type / assessment name is required';
+      if (!Array.isArray(records) || records.length === 0) {
+        details.records = 'Enter at least one student score to save';
+      }
+      if (Object.keys(details).length > 0) {
+        sendValidationError(res, req.path, details);
+        return;
+      }
+
+      const enrolledStudentIds = new Set(
+        db.studentClasses
+          .filter((sc) => sc.classroomId === cid && sc.status === 'ENROLLED')
+          .map((sc) => sc.studentId),
+      );
+
+      for (const item of records) {
+        const stId = Number(item?.studentId);
+        const numScore = Number(item?.score);
+        if (!enrolledStudentIds.has(stId)) {
+          sendValidationError(res, req.path, {
+            records: `Student #${stId} is not enrolled in this classroom`,
+          });
+          return;
+        }
+        if (!Number.isFinite(numScore) || numScore < 0 || numScore > 100) {
+          sendValidationError(res, req.path, {
+            score: 'Every score must be between 0 and 100',
+          });
+          return;
+        }
+      }
+
+      const cleanTerm = typeof term === 'string' && term.trim() ? term.trim() : 'Fall 2026';
+      const cleanDate =
+        typeof gradedDate === 'string' && gradedDate.trim()
+          ? gradedDate.trim()
+          : new Date().toISOString().slice(0, 10);
+
+      let updatedCount = 0;
+      let createdCount = 0;
+      const savedRecords = [];
+
+      for (const item of records) {
+        const stId = Number(item.studentId);
+        const numScore = Math.round(Number(item.score) * 10) / 10;
+        const remarks = typeof item.remarks === 'string' ? item.remarks.trim() : '';
+
+        const existing = db.grades.find(
+          (g) =>
+            g.studentId === stId &&
+            g.classroomId === cid &&
+            g.subjectId === sid &&
+            g.assessmentName.toLowerCase() === cleanAssessment.toLowerCase(),
+        );
+
+        if (existing) {
+          existing.score = numScore;
+          existing.maxScore = 100;
+          existing.letterGrade = computeLetterGrade(numScore, 100);
+          existing.teacherId = teacher.id;
+          existing.term = cleanTerm;
+          existing.gradedDate = cleanDate;
+          if (item.remarks !== undefined) existing.remarks = remarks;
+          updatedCount += 1;
+          savedRecords.push(enrichGrade(existing));
+        } else {
+          const rec = {
+            id: store.nextId(),
+            studentId: stId,
+            classroomId: cid,
+            subjectId: sid,
+            teacherId: teacher.id,
+            term: cleanTerm,
+            assessmentName: cleanAssessment,
+            score: numScore,
+            maxScore: 100,
+            letterGrade: computeLetterGrade(numScore, 100),
+            remarks,
+            gradedDate: cleanDate,
+          };
+          db.grades.unshift(rec);
+          createdCount += 1;
+          savedRecords.push(enrichGrade(rec));
+        }
+      }
+
+      store.commit();
+      res.json({updatedCount, createdCount, records: savedRecords});
+    },
+  );
+
+  // ========================
+  // STUDENT PORTAL (JWT-SCOPED, READ-ONLY, ENROLLMENT-BACKED)
+  // ========================
+  function resolveStudentContext(req: AuthenticatedRequest, res: import('express').Response) {
+    const db = store.getState();
+    const student = findStudentForUser(req.currentUser!);
+    if (!student) {
+      res.status(403).json({
+        status: 403,
+        error: 'Forbidden',
+        message: 'Student profile is not linked to this account.',
+      });
+      return null;
+    }
+    const enrollments = db.studentClasses.filter(
+      (sc) => sc.studentId === student.id && (sc.status === 'ENROLLED' || sc.status === 'COMPLETED'),
+    );
+    const enrolledClassroomIds = new Set(enrollments.map((sc) => sc.classroomId));
+    return {db, student, enrollments, enrolledClassroomIds};
+  }
+
+  router.get(
+    '/student/me',
+    requireAuth,
+    requireRole('STUDENT'),
+    (req: AuthenticatedRequest, res) => {
+      const ctx = resolveStudentContext(req, res);
+      if (!ctx) return;
+      const {db, student, enrollments} = ctx;
+
+      const enrolledClassrooms = enrollments.map((sc) => {
+        const cls = db.classrooms.find((c) => c.id === sc.classroomId);
+        return {
+          enrollmentId: sc.id,
+          classroomId: sc.classroomId,
+          classroomName: cls?.name ?? `Classroom #${sc.classroomId}`,
+          grade: cls?.grade ?? '',
+          academicYear: cls?.academicYear ?? '',
+          enrolledDate: sc.enrolledDate,
+          status: sc.status,
+        };
+      });
+
+      const primaryEnrollment = enrolledClassrooms.find((e) => e.status === 'ENROLLED') || enrolledClassrooms[0];
+
+      res.json({
+        ...student,
+        classroomId: primaryEnrollment?.classroomId ?? null,
+        classroomName: primaryEnrollment?.classroomName ?? 'Not enrolled',
+        enrolledClassrooms,
+      });
+    },
+  );
+
+  router.get(
+    '/student/me/attendance',
+    requireAuth,
+    requireRole('STUDENT'),
+    (req: AuthenticatedRequest, res) => {
+      const ctx = resolveStudentContext(req, res);
+      if (!ctx) return;
+      const {db, student, enrolledClassroomIds} = ctx;
+
+      const month = typeof req.query.month === 'string' ? req.query.month.trim() : '';
+      if (month && !/^\d{4}-\d{2}$/.test(month)) {
+        sendValidationError(res, req.path, {month: 'Month must use YYYY-MM format'});
+        return;
+      }
+
+      const rows = db.attendance
+        .filter((a) => {
+          if (a.studentId !== student.id) return false;
+          if (!enrolledClassroomIds.has(a.classroomId)) return false;
+          if (month && !a.date.startsWith(month)) return false;
+          return true;
+        })
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .map(enrichAttendance);
+
+      res.json(rows);
+    },
+  );
+
+  router.get(
+    '/student/me/attendance/summary',
+    requireAuth,
+    requireRole('STUDENT'),
+    (req: AuthenticatedRequest, res) => {
+      const ctx = resolveStudentContext(req, res);
+      if (!ctx) return;
+      const {db, student, enrolledClassroomIds} = ctx;
+
+      const month = typeof req.query.month === 'string' ? req.query.month.trim() : '';
+      if (month && !/^\d{4}-\d{2}$/.test(month)) {
+        sendValidationError(res, req.path, {month: 'Month must use YYYY-MM format'});
+        return;
+      }
+
+      const rows = db.attendance.filter((a) => {
+        if (a.studentId !== student.id) return false;
+        if (!enrolledClassroomIds.has(a.classroomId)) return false;
+        if (month && !a.date.startsWith(month)) return false;
+        return true;
+      });
+
+      const present = rows.filter((r) => r.status === 'PRESENT').length;
+      const late = rows.filter((r) => r.status === 'LATE').length;
+      const absent = rows.filter((r) => r.status === 'ABSENT').length;
+      const excused = rows.filter((r) => r.status === 'EXCUSED').length;
+      const total = rows.length;
+      const attended = present + late;
+      const attendanceRate = total > 0 ? Math.round((attended / total) * 1000) / 10 : 0;
+
+      res.json({
+        month: month || null,
+        total,
+        present,
+        late,
+        absent,
+        excused,
+        attended,
+        attendanceRate,
+      });
+    },
+  );
+
+  router.get(
+    '/student/me/grades',
+    requireAuth,
+    requireRole('STUDENT'),
+    (req: AuthenticatedRequest, res) => {
+      const ctx = resolveStudentContext(req, res);
+      if (!ctx) return;
+      const {db, student, enrolledClassroomIds} = ctx;
+
+      const rows = db.grades
+        .filter((g) => g.studentId === student.id && enrolledClassroomIds.has(g.classroomId))
+        .sort((a, b) => b.gradedDate.localeCompare(a.gradedDate))
+        .map(enrichGrade);
+
+      res.json(rows);
+    },
+  );
+
+  // ========================
+  // ADMIN DASHBOARD STATS
+  // ========================
+  const dashboardStatsHandler = (_req: import('express').Request, res: import('express').Response) => {
+    const db = store.getState();
+    const activeStudents = db.students.filter((s) => s.status === 'ACTIVE').length;
+    const activeTeachers = db.teachers.filter((t) => t.status === 'ACTIVE').length;
+    const activeEnrollments = db.studentClasses.filter((sc) => sc.status === 'ENROLLED').length;
+    const totalCapacity = db.classrooms.reduce((sum, c) => sum + (c.capacity || 0), 0);
+
+    const present = db.attendance.filter((a) => a.status === 'PRESENT').length;
+    const late = db.attendance.filter((a) => a.status === 'LATE').length;
+    const absent = db.attendance.filter((a) => a.status === 'ABSENT').length;
+    const excused = db.attendance.filter((a) => a.status === 'EXCUSED').length;
+    const totalAtt = db.attendance.length;
+    const attendanceRate = totalAtt > 0 ? Math.round(((present + late) / totalAtt) * 1000) / 10 : 100;
+
+    const classroomOccupancy = db.classrooms.map((c) => {
+      const enrolled = db.studentClasses.filter(
+        (sc) => sc.classroomId === c.id && sc.status === 'ENROLLED',
+      ).length;
+      const teacher = c.homeroomTeacherId
+        ? db.teachers.find((t) => t.id === c.homeroomTeacherId)
+        : undefined;
+      return {
+        id: c.id,
+        name: c.name,
+        grade: c.grade,
+        roomNumber: c.roomNumber,
+        homeroomTeacherName: teacher?.fullName ?? 'Unassigned',
+        enrolled,
+        capacity: c.capacity,
+      };
+    });
+
+    res.json({
+      totalStudents: db.students.length,
+      activeStudents,
+      totalTeachers: db.teachers.length,
+      activeTeachers,
+      totalSubjects: db.subjects.length,
+      totalClassrooms: db.classrooms.length,
+      totalEnrollments: db.studentClasses.length,
+      activeEnrollments,
+      totalCapacity,
+      totalUsers: db.users.length,
+      attendanceSummary: {
+        present,
+        late,
+        absent,
+        excused,
+        total: totalAtt,
+        rate: attendanceRate,
+      },
+      classroomOccupancy,
+    });
+  };
+
+  router.get('/dashboard/stats', requireAuth, requireRole('ADMIN'), dashboardStatsHandler);
+  router.get('/admin/dashboard/stats', requireAuth, requireRole('ADMIN'), dashboardStatsHandler);
 
   return router;
 }

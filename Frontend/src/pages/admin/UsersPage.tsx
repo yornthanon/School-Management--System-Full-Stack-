@@ -7,11 +7,14 @@ import {KeyRound, Plus, Search, ShieldCheck, Trash2} from 'lucide-react';
 import {toast} from 'sonner';
 import {usersApi} from '@/src/api/users';
 import {Avatar} from '@/src/components/ui/Avatar';
+import {Button} from '@/src/components/ui/Button';
 import {ConfirmDialog} from '@/src/components/ui/ConfirmDialog';
 import {EmptyState} from '@/src/components/ui/EmptyState';
+import {Input, Select} from '@/src/components/ui/Input';
 import {Modal} from '@/src/components/ui/Modal';
 import {Pagination} from '@/src/components/ui/Pagination';
 import {StatusText} from '@/src/components/ui/StatusText';
+import {Table, type TableColumn} from '@/src/components/ui/Table';
 import {TableSkeleton} from '@/src/components/ui/TableSkeleton';
 import {parseApiError} from '@/src/lib/errorParser';
 import type {Role, User} from '@/src/types';
@@ -63,6 +66,8 @@ export function UsersPage() {
     onSuccess: () => {
       toast.success('User account created');
       queryClient.invalidateQueries({queryKey: ['users']});
+      queryClient.invalidateQueries({queryKey: ['teachers']});
+      queryClient.invalidateQueries({queryKey: ['students']});
       setCreateOpen(false);
     },
     onError: (err) => {
@@ -102,6 +107,69 @@ export function UsersPage() {
 
   const rows = data?.content || [];
 
+  const columns: TableColumn<User>[] = [
+    {
+      key: 'user',
+      header: 'User',
+      render: (u) => (
+        <div className="flex items-center gap-2.5">
+          <Avatar name={u.fullName} indexOrRole={u.role} />
+          <div>
+            <div className="font-medium text-slate-900">{u.fullName}</div>
+            <div className="text-xs text-slate-500">{u.email}</div>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'username',
+      header: 'Username',
+      cellClassName: 'font-mono text-xs text-slate-600',
+      render: (u) => u.username,
+    },
+    {
+      key: 'role',
+      header: 'Role',
+      cellClassName: 'font-medium text-slate-700',
+      render: (u) => u.role,
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (u) => <StatusText status={u.active === false ? 'INACTIVE' : 'ACTIVE'} />,
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      align: 'right',
+      render: (u) => (
+        <div className="inline-flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              setResetTarget(u);
+              setNewPassword('');
+            }}
+            aria-label={`Reset password for ${u.fullName}`}
+            title="Reset password"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-[#4F5DF5] hover:bg-[#EEF1FF] transition-colors"
+          >
+            <KeyRound className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setDeleting(u)}
+            aria-label={`Delete ${u.fullName}`}
+            title="Delete user"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-5">
       <div className="bg-white border border-slate-200/80 rounded-xl overflow-hidden">
@@ -115,22 +183,20 @@ export function UsersPage() {
                 User Accounts & Roles
               </h2>
               <p className="text-xs text-slate-500">
-                Create and manage Admin, Teacher, Student, and Parent login credentials
+                Create and manage Admin, Teacher, and Student login credentials
               </p>
             </div>
           </div>
 
-          <button
-            type="button"
+          <Button
             onClick={() => {
               form.reset({username: '', fullName: '', email: '', password: '', role: 'TEACHER'});
               setCreateOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#4F5DF5] hover:bg-[#434EE4] rounded-lg whitespace-nowrap shrink-0"
           >
             <Plus className="w-3.5 h-3.5" />
             Create User
-          </button>
+          </Button>
         </div>
 
         <div className="px-5 py-3.5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -141,7 +207,7 @@ export function UsersPage() {
               setRoleFilter(e.target.value);
               setPage(0);
             }}
-            className="px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg"
+            className="px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4F5DF5]"
           >
             <option value="">All roles</option>
             {(['ADMIN', 'TEACHER', 'STUDENT'] as Role[]).map((r) => (
@@ -155,13 +221,14 @@ export function UsersPage() {
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
+              aria-label="Search users"
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
                 setPage(0);
               }}
               placeholder="Search user..."
-              className="w-full pl-8 pr-3 py-2 text-xs border border-slate-200 rounded-lg"
+              className="w-full pl-8 pr-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4F5DF5]"
             />
           </div>
         </div>
@@ -172,68 +239,13 @@ export function UsersPage() {
           <EmptyState
             icon={ShieldCheck}
             title="No users found"
-            description="Create accounts for teachers, students, parents, or additional administrators."
+            description="Create accounts for teachers, students, or additional administrators."
             actionLabel="Create User"
             onAction={() => setCreateOpen(true)}
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-[#F8F9FB] border-b border-slate-100 text-[12px] font-medium text-slate-500">
-                    <th className="py-3 pl-5 pr-3">User</th>
-                    <th className="py-3 px-3">Username</th>
-                    <th className="py-3 px-3">Role</th>
-                    <th className="py-3 px-3">Status</th>
-                    <th className="py-3 pl-3 pr-5 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-[13px]">
-                  {rows.map((u) => (
-                    <tr key={u.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3 pl-5 pr-3">
-                        <div className="flex items-center gap-2.5">
-                          <Avatar name={u.fullName} indexOrRole={u.role} />
-                          <div>
-                            <div className="font-medium text-slate-900">{u.fullName}</div>
-                            <div className="text-xs text-slate-500">{u.email}</div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-3 px-3 font-mono text-xs text-slate-600">{u.username}</td>
-                      <td className="py-3 px-3 font-medium text-slate-700">{u.role}</td>
-                      <td className="py-3 px-3">
-                        <StatusText status={u.active === false ? 'INACTIVE' : 'ACTIVE'} />
-                      </td>
-                      <td className="py-3 pl-3 pr-5 text-right">
-                        <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setResetTarget(u);
-                              setNewPassword('');
-                            }}
-                            title="Reset password"
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-[#4F5DF5] hover:bg-[#EEF1FF]"
-                          >
-                            <KeyRound className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeleting(u)}
-                            title="Delete user"
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Table data={rows} columns={columns} keyExtractor={(u) => u.id} />
             <Pagination
               page={data?.number ?? 0}
               totalPages={data?.totalPages ?? 1}
@@ -256,90 +268,46 @@ export function UsersPage() {
           className="space-y-4"
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Full Name</label>
-              <input
-                type="text"
-                {...form.register('fullName')}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
-              />
-              {form.formState.errors.fullName ? (
-                <p className="mt-1 text-xs text-red-600">
-                  {form.formState.errors.fullName.message}
-                </p>
-              ) : null}
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Username</label>
-              <input
-                type="text"
-                {...form.register('username')}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
-              />
-              {form.formState.errors.username ? (
-                <p className="mt-1 text-xs text-red-600">
-                  {form.formState.errors.username.message}
-                </p>
-              ) : null}
-            </div>
+            <Input
+              label="Full Name"
+              error={form.formState.errors.fullName?.message}
+              {...form.register('fullName')}
+            />
+            <Input
+              label="Username"
+              error={form.formState.errors.username?.message}
+              {...form.register('username')}
+            />
           </div>
 
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Email</label>
-            <input
-              type="email"
-              {...form.register('email')}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
-            />
-            {form.formState.errors.email ? (
-              <p className="mt-1 text-xs text-red-600">{form.formState.errors.email.message}</p>
-            ) : null}
-          </div>
+          <Input
+            label="Email"
+            type="email"
+            error={form.formState.errors.email?.message}
+            {...form.register('email')}
+          />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Role</label>
-              <select
-                {...form.register('role')}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
-              >
-                <option value="TEACHER">Teacher</option>
-                <option value="STUDENT">Student</option>
-                <option value="ADMIN">Admin</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Initial Password
-              </label>
-              <input
-                type="password"
-                {...form.register('password')}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
-              />
-              {form.formState.errors.password ? (
-                <p className="mt-1 text-xs text-red-600">
-                  {form.formState.errors.password.message}
-                </p>
-              ) : null}
-            </div>
+            <Select label="Role" {...form.register('role')}>
+              <option value="TEACHER">Teacher</option>
+              <option value="STUDENT">Student</option>
+              <option value="ADMIN">Admin</option>
+            </Select>
+            <Input
+              label="Initial Password"
+              type="password"
+              error={form.formState.errors.password?.message}
+              {...form.register('password')}
+            />
           </div>
 
           <div className="pt-2 flex items-center justify-end gap-3">
-            <button
-              type="button"
-              onClick={() => setCreateOpen(false)}
-              className="px-4 py-2 text-sm font-medium text-slate-700 border border-slate-200 rounded-lg"
-            >
+            <Button variant="secondary" size="md" onClick={() => setCreateOpen(false)}>
               Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={createMutation.isPending}
-              className="px-4 py-2 text-sm font-medium text-white bg-[#4F5DF5] hover:bg-[#434EE4] rounded-lg disabled:opacity-50"
-            >
+            </Button>
+            <Button type="submit" size="md" isLoading={createMutation.isPending}>
               {createMutation.isPending ? 'Creating...' : 'Create User'}
-            </button>
+            </Button>
           </div>
         </form>
       </Modal>
@@ -351,32 +319,25 @@ export function UsersPage() {
         maxWidthClass="max-w-md"
       >
         <div className="space-y-4">
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">New Password</label>
-            <input
-              type="password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Minimum 6 characters"
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
-            />
-          </div>
+          <Input
+            label="New Password"
+            type="password"
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            placeholder="Minimum 6 characters"
+          />
           <div className="flex justify-end gap-3">
-            <button
-              type="button"
-              onClick={() => setResetTarget(null)}
-              className="px-4 py-2 text-sm font-medium text-slate-700 border border-slate-200 rounded-lg"
-            >
+            <Button variant="secondary" size="md" onClick={() => setResetTarget(null)}>
               Cancel
-            </button>
-            <button
-              type="button"
-              disabled={newPassword.length < 6 || resetPwdMutation.isPending}
+            </Button>
+            <Button
+              size="md"
+              disabled={newPassword.length < 6}
+              isLoading={resetPwdMutation.isPending}
               onClick={() => resetPwdMutation.mutate()}
-              className="px-4 py-2 text-sm font-medium text-white bg-[#4F5DF5] hover:bg-[#434EE4] rounded-lg disabled:opacity-50"
             >
               {resetPwdMutation.isPending ? 'Updating...' : 'Update Password'}
-            </button>
+            </Button>
           </div>
         </div>
       </Modal>

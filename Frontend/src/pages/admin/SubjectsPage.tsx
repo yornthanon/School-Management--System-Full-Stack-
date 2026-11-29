@@ -6,10 +6,13 @@ import {zodResolver} from '@hookform/resolvers/zod';
 import {BookOpen, Pencil, Plus, Search, Trash2} from 'lucide-react';
 import {toast} from 'sonner';
 import {subjectsApi} from '@/src/api/subjects';
+import {Button} from '@/src/components/ui/Button';
 import {ConfirmDialog} from '@/src/components/ui/ConfirmDialog';
 import {EmptyState} from '@/src/components/ui/EmptyState';
+import {Input, Textarea} from '@/src/components/ui/Input';
 import {Modal} from '@/src/components/ui/Modal';
 import {Pagination} from '@/src/components/ui/Pagination';
+import {Table, type TableColumn} from '@/src/components/ui/Table';
 import {TableSkeleton} from '@/src/components/ui/TableSkeleton';
 import {parseApiError} from '@/src/lib/errorParser';
 import type {Subject} from '@/src/types';
@@ -18,7 +21,7 @@ const subjectSchema = z.object({
   code: z.string().min(2, 'Subject code is required'),
   name: z.string().min(2, 'Subject name is required'),
   department: z.string().min(2, 'Department is required'),
-  credits: z.number().min(1).max(10),
+  credits: z.number().min(1, 'Minimum 1 credit').max(10, 'Maximum 10 credits'),
   description: z.string().optional(),
 });
 
@@ -31,6 +34,7 @@ export function SubjectsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Subject | null>(null);
   const [deleting, setDeleting] = useState<Subject | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const {data, isLoading} = useQuery({
     queryKey: ['subjects', {page, search}],
@@ -47,7 +51,9 @@ export function SubjectsPage() {
       editing ? subjectsApi.update(editing.id, vals) : subjectsApi.create(vals),
     onSuccess: () => {
       toast.success(editing ? 'Subject updated' : 'Subject created');
+      setDeleteError(null);
       queryClient.invalidateQueries({queryKey: ['subjects']});
+      queryClient.invalidateQueries({queryKey: ['admin', 'dashboard']});
       setModalOpen(false);
       setEditing(null);
     },
@@ -60,11 +66,15 @@ export function SubjectsPage() {
     mutationFn: (id: number) => subjectsApi.remove(id),
     onSuccess: () => {
       toast.success('Subject deleted');
+      setDeleteError(null);
       queryClient.invalidateQueries({queryKey: ['subjects']});
+      queryClient.invalidateQueries({queryKey: ['admin', 'dashboard']});
       setDeleting(null);
     },
     onError: (err) => {
-      toast.error(parseApiError(err, 'Failed to delete subject').message);
+      const msg = parseApiError(err, 'Failed to delete subject').message;
+      setDeleteError(msg);
+      setDeleting(null);
     },
   });
 
@@ -72,12 +82,14 @@ export function SubjectsPage() {
 
   const openCreate = () => {
     setEditing(null);
+    setDeleteError(null);
     form.reset({code: '', name: '', department: 'STEM', credits: 4, description: ''});
     setModalOpen(true);
   };
 
   const openEdit = (s: Subject) => {
     setEditing(s);
+    setDeleteError(null);
     form.reset({
       code: s.code,
       name: s.name,
@@ -88,8 +100,85 @@ export function SubjectsPage() {
     setModalOpen(true);
   };
 
+  const columns: TableColumn<Subject>[] = [
+    {
+      key: 'code',
+      header: 'Code',
+      cellClassName: 'font-mono text-xs text-[#4F5DF5] font-medium whitespace-nowrap',
+      render: (subj) => subj.code,
+    },
+    {
+      key: 'name',
+      header: 'Subject',
+      cellClassName: 'font-medium text-slate-900',
+      render: (subj) => subj.name,
+    },
+    {
+      key: 'department',
+      header: 'Department',
+      cellClassName: 'text-slate-600',
+      render: (subj) => subj.department,
+    },
+    {
+      key: 'credits',
+      header: 'Credits',
+      cellClassName: 'tabular-nums text-slate-700',
+      render: (subj) => subj.credits,
+    },
+    {
+      key: 'description',
+      header: 'Description',
+      cellClassName: 'text-slate-500 max-w-xs truncate',
+      render: (subj) => subj.description || '-',
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      align: 'right',
+      render: (subj) => (
+        <div className="inline-flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => openEdit(subj)}
+            aria-label={`Edit ${subj.name}`}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-[#4F5DF5] hover:bg-[#EEF1FF] transition-colors"
+          >
+            <Pencil className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setDeleteError(null);
+              setDeleting(subj);
+            }}
+            aria-label={`Delete ${subj.name}`}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-5">
+      {deleteError ? (
+        <div
+          role="alert"
+          className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 flex items-center justify-between gap-3"
+        >
+          <p className="text-xs font-medium text-red-700">{deleteError}</p>
+          <button
+            type="button"
+            onClick={() => setDeleteError(null)}
+            className="text-xs font-medium text-red-600 hover:underline shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      ) : null}
+
       <div className="bg-white border border-slate-200/80 rounded-xl overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -100,7 +189,9 @@ export function SubjectsPage() {
               <h2 className="font-display font-semibold text-sm text-slate-900">
                 Curriculum Subjects
               </h2>
-              <p className="text-xs text-slate-500">{data?.totalElements ?? 0} catalog courses</p>
+              <p className="text-xs text-slate-500 tabular-nums">
+                {data?.totalElements ?? 0} catalog courses
+              </p>
             </div>
           </div>
 
@@ -109,6 +200,7 @@ export function SubjectsPage() {
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
+                aria-label="Search subjects"
                 value={search}
                 onChange={(e) => {
                   setSearch(e.target.value);
@@ -119,19 +211,15 @@ export function SubjectsPage() {
               />
             </div>
 
-            <button
-              type="button"
-              onClick={openCreate}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#4F5DF5] hover:bg-[#434EE4] rounded-lg whitespace-nowrap shrink-0"
-            >
+            <Button onClick={openCreate}>
               <Plus className="w-3.5 h-3.5" />
               Add Subject
-            </button>
+            </Button>
           </div>
         </div>
 
         {isLoading ? (
-          <TableSkeleton rows={5} cols={5} />
+          <TableSkeleton rows={5} cols={6} />
         ) : rows.length === 0 ? (
           <EmptyState
             icon={BookOpen}
@@ -142,53 +230,7 @@ export function SubjectsPage() {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-[#F8F9FB] border-b border-slate-100 text-[12px] font-medium text-slate-500">
-                    <th className="py-3 pl-5 pr-3">Code</th>
-                    <th className="py-3 px-3">Subject</th>
-                    <th className="py-3 px-3">Department</th>
-                    <th className="py-3 px-3">Credits</th>
-                    <th className="py-3 px-3">Description</th>
-                    <th className="py-3 pl-3 pr-5 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-[13px]">
-                  {rows.map((subj) => (
-                    <tr key={subj.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3 pl-5 pr-3 font-mono text-xs text-[#4F5DF5] font-medium">
-                        {subj.code}
-                      </td>
-                      <td className="py-3 px-3 font-medium text-slate-900">{subj.name}</td>
-                      <td className="py-3 px-3 text-slate-600">{subj.department}</td>
-                      <td className="py-3 px-3 tabular-nums text-slate-700">{subj.credits}</td>
-                      <td className="py-3 px-3 text-slate-500 max-w-xs truncate">
-                        {subj.description || '-'}
-                      </td>
-                      <td className="py-3 pl-3 pr-5 text-right">
-                        <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => openEdit(subj)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-[#4F5DF5] hover:bg-[#EEF1FF]"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeleting(subj)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Table data={rows} columns={columns} keyExtractor={(s) => s.id} />
             <Pagination
               page={data?.number ?? 0}
               totalPages={data?.totalPages ?? 1}
@@ -204,77 +246,57 @@ export function SubjectsPage() {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title={editing ? 'Edit Subject' : 'Add Subject'}
+        description="Define course catalog codes, departments, and credit weights."
       >
         <form
           onSubmit={form.handleSubmit((vals) => saveMutation.mutate(vals))}
           className="space-y-4"
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Code</label>
-              <input
-                type="text"
-                placeholder="MATH-301"
-                {...form.register('code')}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Subject Name</label>
-              <input
-                type="text"
-                placeholder="Mathematics"
-                {...form.register('name')}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Department</label>
-              <input
-                type="text"
-                {...form.register('department')}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Credits</label>
-              <input
-                type="number"
-                min={1}
-                max={10}
-                {...form.register('credits', {valueAsNumber: true})}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Description</label>
-            <textarea
-              rows={3}
-              {...form.register('description')}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
+            <Input
+              label="Code"
+              placeholder="MATH-301"
+              error={form.formState.errors.code?.message}
+              {...form.register('code')}
+            />
+            <Input
+              label="Subject Name"
+              placeholder="Mathematics"
+              error={form.formState.errors.name?.message}
+              {...form.register('name')}
             />
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Input
+              label="Department"
+              error={form.formState.errors.department?.message}
+              {...form.register('department')}
+            />
+            <Input
+              label="Credits"
+              type="number"
+              min={1}
+              max={10}
+              error={form.formState.errors.credits?.message}
+              {...form.register('credits', {valueAsNumber: true})}
+            />
+          </div>
+
+          <Textarea
+            label="Description"
+            rows={3}
+            error={form.formState.errors.description?.message}
+            {...form.register('description')}
+          />
+
           <div className="pt-2 flex items-center justify-end gap-3">
-            <button
-              type="button"
-              onClick={() => setModalOpen(false)}
-              className="px-4 py-2 text-sm font-medium text-slate-700 border border-slate-200 rounded-lg"
-            >
+            <Button variant="secondary" size="md" onClick={() => setModalOpen(false)}>
               Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saveMutation.isPending}
-              className="px-4 py-2 text-sm font-medium text-white bg-[#4F5DF5] hover:bg-[#434EE4] rounded-lg disabled:opacity-50"
-            >
+            </Button>
+            <Button type="submit" size="md" isLoading={saveMutation.isPending}>
               {saveMutation.isPending ? 'Saving...' : 'Save Subject'}
-            </button>
+            </Button>
           </div>
         </form>
       </Modal>

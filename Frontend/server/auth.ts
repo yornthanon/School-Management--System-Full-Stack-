@@ -1,9 +1,28 @@
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import type {NextFunction, Request, Response} from 'express';
 import {sanitizeUser, store} from './store.ts';
 import type {PublicUser, Role, UserRecord} from './types.ts';
 
-const RUNTIME_JWT_SECRET = crypto.randomBytes(32).toString('hex');
+function loadOrCreateJwtSecret(): string {
+  const secretDir = path.resolve(process.cwd(), '.data');
+  const secretFile = path.join(secretDir, '.jwt-secret');
+  try {
+    if (fs.existsSync(secretFile)) {
+      const existing = fs.readFileSync(secretFile, 'utf8').trim();
+      if (existing.length >= 32) return existing;
+    }
+    fs.mkdirSync(secretDir, {recursive: true});
+    const generated = crypto.randomBytes(32).toString('hex');
+    fs.writeFileSync(secretFile, generated, 'utf8');
+    return generated;
+  } catch {
+    return crypto.randomBytes(32).toString('hex');
+  }
+}
+
+const RUNTIME_JWT_SECRET = loadOrCreateJwtSecret();
 
 function getJwtSecret(): string {
   return process.env.JWT_SECRET?.trim() || RUNTIME_JWT_SECRET;

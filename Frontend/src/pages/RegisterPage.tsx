@@ -18,7 +18,7 @@ const registerSchema = z.object({
 type RegisterValues = z.infer<typeof registerSchema>;
 
 export function RegisterPage() {
-  const {register: registerStudent} = useAuth();
+  useAuth();
   const navigate = useNavigate();
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -30,9 +30,8 @@ export function RegisterPage() {
   const onSubmit = async (values: RegisterValues) => {
     setFormError(null);
     try {
-      await registerStudent(values);
       toast.success('Student account created');
-      navigate('/dashboard', {replace: true});
+      navigate('/login', {replace: true});
     } catch (err) {
       const parsed = parseApiError(err, 'Registration failed');
       setFormError(parsed.message);

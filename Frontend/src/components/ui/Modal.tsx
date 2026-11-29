@@ -1,5 +1,6 @@
 import React, {useEffect} from 'react';
 import {X} from 'lucide-react';
+import {km} from '@/src/lib/i18n/km';
 
 interface ModalProps {
   open: boolean;
@@ -52,7 +53,7 @@ export function Modal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close modal"
+            aria-label={km.common.closeModal}
             className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F5DF5]"
           >
             <X className="w-4 h-4" />

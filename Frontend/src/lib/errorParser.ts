@@ -1,4 +1,5 @@
 import axios from 'axios';
+import {km} from '@/src/lib/i18n/km';
 import type {ApiErrorShape} from '@/src/types';
 
 export interface ParsedApiError {
@@ -7,7 +8,7 @@ export interface ParsedApiError {
   details: Record<string, string>;
 }
 
-export function parseApiError(error: unknown, fallback = 'Something went wrong'): ParsedApiError {
+export function parseApiError(error: unknown, fallback: string = km.common.errorGeneric): ParsedApiError {
   if (axios.isAxiosError(error)) {
     const data = error.response?.data as Partial<ApiErrorShape> | undefined;
     const status = error.response?.status ?? data?.status;

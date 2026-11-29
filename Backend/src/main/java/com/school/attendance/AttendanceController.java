@@ -7,12 +7,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/admin/attendance")
-@PreAuthorize("hasRole('ADMIN')")
+@RequestMapping("/api/attendance")
+@PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
 public class AttendanceController {
 
     @GetMapping
     public ResponseEntity<String> placeholder() {
-        return ResponseEntity.ok("Attendance module - not implemented yet");
+        return ResponseEntity.ok("Attendance module - ready for teacher and student access");
     }
 }

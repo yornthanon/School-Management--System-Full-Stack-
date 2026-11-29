@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const envBase = import.meta.env.VITE_API_BASE_URL as string | undefined;
-export const API_BASE_URL = envBase && envBase.trim() ? envBase.trim() : '/api';
+export const API_BASE_URL = envBase && envBase.trim() ? envBase.trim() : 'http://localhost:8080/api';
 
 let inMemoryToken: string | null = null;
 let unauthorizedHandler: (() => void) | null = null;
@@ -25,7 +25,7 @@ export function registerAuthHandlers(handlers: {
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  withCredentials: true,
+  withCredentials: false,
   headers: {
     'Content-Type': 'application/json',
     'X-Requested-With': 'XMLHttpRequest',
@@ -44,12 +44,7 @@ apiClient.interceptors.response.use(
   (error) => {
     const status = error?.response?.status;
     const url: string = error?.config?.url || '';
-    const isAuthEndpoint =
-      url.includes('/auth/login') ||
-      url.includes('/auth/register') ||
-      url.includes('/auth/session') ||
-      url.includes('/auth/bootstrap-status') ||
-      url.includes('/auth/setup-admin');
+    const isAuthEndpoint = url.includes('/auth/login');
 
     if (status === 401 && !isAuthEndpoint) {
       inMemoryToken = null;

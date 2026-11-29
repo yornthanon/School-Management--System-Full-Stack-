@@ -1,26 +1,30 @@
-import React from 'react';
-import {BrowserRouter, Navigate, Route, Routes} from 'react-router-dom';
+import {BrowserRouter, Route, Routes} from 'react-router-dom';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {Toaster} from 'sonner';
-import {AppLayout} from '@/src/components/layout/AppLayout';
-import {ProtectedRoute, PublicOnlyRoute} from '@/src/components/RouteGuards';
+import {AdminLayout} from '@/src/components/layout/AdminLayout';
+import {
+  ProtectedRoute,
+  PublicOnlyRoute,
+  RoleHomeRedirect,
+} from '@/src/components/layout/RouteGuards';
+import {StudentLayout} from '@/src/components/layout/StudentLayout';
+import {TeacherLayout} from '@/src/components/layout/TeacherLayout';
 import {AuthProvider} from '@/src/hooks/useAuth';
-import {AnnouncementsPage} from '@/src/pages/AnnouncementsPage';
-import {AttendancePage} from '@/src/pages/AttendancePage';
-import {ClassroomsPage} from '@/src/pages/ClassroomsPage';
-import {DashboardPage} from '@/src/pages/DashboardPage';
-import {EnrollmentPage} from '@/src/pages/EnrollmentPage';
 import {ForbiddenPage} from '@/src/pages/ForbiddenPage';
-import {GradesPage} from '@/src/pages/GradesPage';
 import {LoginPage} from '@/src/pages/LoginPage';
 import {NotFoundPage} from '@/src/pages/NotFoundPage';
-import {ProfilePage} from '@/src/pages/ProfilePage';
-import {RegisterPage} from '@/src/pages/RegisterPage';
-import {StudentsPage} from '@/src/pages/StudentsPage';
-import {SubjectsPage} from '@/src/pages/SubjectsPage';
-import {TeachersPage} from '@/src/pages/TeachersPage';
-import {UsersPage} from '@/src/pages/UsersPage';
-import type {Role} from '@/src/types';
+import {ClassroomDetailPage as AdminClassroomDetailPage} from '@/src/pages/admin/ClassroomDetailPage';
+import {ClassroomsPage as AdminClassroomsPage} from '@/src/pages/admin/ClassroomsPage';
+import {DashboardPage as AdminDashboardPage} from '@/src/pages/admin/DashboardPage';
+import {EnrollmentPage as AdminEnrollmentPage} from '@/src/pages/admin/EnrollmentPage';
+import {StudentsPage as AdminStudentsPage} from '@/src/pages/admin/StudentsPage';
+import {SubjectsPage as AdminSubjectsPage} from '@/src/pages/admin/SubjectsPage';
+import {TeachersPage as AdminTeachersPage} from '@/src/pages/admin/TeachersPage';
+import {MyAttendancePage as StudentAttendancePage} from '@/src/pages/student/MyAttendancePage';
+import {MyGradesPage as StudentGradesPage} from '@/src/pages/student/MyGradesPage';
+import {AttendancePage as TeacherAttendancePage} from '@/src/pages/teacher/AttendancePage';
+import {GradesPage as TeacherGradesPage} from '@/src/pages/teacher/GradesPage';
+import {MyClassesPage as TeacherClassesPage} from '@/src/pages/teacher/MyClassesPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -32,20 +36,6 @@ const queryClient = new QueryClient({
   },
 });
 
-function GuardedLayout({
-  allowedRoles,
-  children,
-}: {
-  allowedRoles?: Role[];
-  children: React.ReactNode;
-}) {
-  return (
-    <ProtectedRoute allowedRoles={allowedRoles}>
-      <AppLayout>{children}</AppLayout>
-    </ProtectedRoute>
-  );
-}
-
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -53,7 +43,8 @@ export default function App() {
         <AuthProvider>
           <Toaster position="top-right" richColors closeButton />
           <Routes>
-            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/" element={<RoleHomeRedirect />} />
+            <Route path="/dashboard" element={<RoleHomeRedirect />} />
 
             {/* Public routes */}
             <Route
@@ -64,105 +55,77 @@ export default function App() {
                 </PublicOnlyRoute>
               }
             />
-            <Route
-              path="/register"
-              element={
-                <PublicOnlyRoute>
-                  <RegisterPage />
-                </PublicOnlyRoute>
-              }
-            />
             <Route path="/forbidden" element={<ForbiddenPage />} />
-
-            {/* Shared authenticated routes */}
-            <Route
-              path="/dashboard"
-              element={
-                <GuardedLayout>
-                  <DashboardPage />
-                </GuardedLayout>
-              }
-            />
-            <Route
-              path="/profile"
-              element={
-                <GuardedLayout>
-                  <ProfilePage />
-                </GuardedLayout>
-              }
-            />
-            <Route
-              path="/announcements"
-              element={
-                <GuardedLayout>
-                  <AnnouncementsPage />
-                </GuardedLayout>
-              }
-            />
 
             {/* Admin routes */}
             <Route
-              path="/admin/users"
+              path="/admin/dashboard"
               element={
-                <GuardedLayout allowedRoles={['ADMIN']}>
-                  <UsersPage />
-                </GuardedLayout>
-              }
-            />
-            <Route
-              path="/admin/students"
-              element={
-                <GuardedLayout allowedRoles={['ADMIN']}>
-                  <StudentsPage />
-                </GuardedLayout>
-              }
-            />
-            <Route
-              path="/admin/teachers"
-              element={
-                <GuardedLayout allowedRoles={['ADMIN']}>
-                  <TeachersPage />
-                </GuardedLayout>
+                <ProtectedRoute allowedRoles={['ADMIN']}>
+                  <AdminLayout>
+                    <AdminDashboardPage />
+                  </AdminLayout>
+                </ProtectedRoute>
               }
             />
             <Route
               path="/admin/subjects"
               element={
-                <GuardedLayout allowedRoles={['ADMIN']}>
-                  <SubjectsPage />
-                </GuardedLayout>
+                <ProtectedRoute allowedRoles={['ADMIN']}>
+                  <AdminLayout>
+                    <AdminSubjectsPage />
+                  </AdminLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/teachers"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']}>
+                  <AdminLayout>
+                    <AdminTeachersPage />
+                  </AdminLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/students"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']}>
+                  <AdminLayout>
+                    <AdminStudentsPage />
+                  </AdminLayout>
+                </ProtectedRoute>
               }
             />
             <Route
               path="/admin/classrooms"
               element={
-                <GuardedLayout allowedRoles={['ADMIN']}>
-                  <ClassroomsPage />
-                </GuardedLayout>
+                <ProtectedRoute allowedRoles={['ADMIN']}>
+                  <AdminLayout>
+                    <AdminClassroomsPage />
+                  </AdminLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/classrooms/:id"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']}>
+                  <AdminLayout>
+                    <AdminClassroomDetailPage />
+                  </AdminLayout>
+                </ProtectedRoute>
               }
             />
             <Route
               path="/admin/enrollment"
               element={
-                <GuardedLayout allowedRoles={['ADMIN']}>
-                  <EnrollmentPage />
-                </GuardedLayout>
-              }
-            />
-            <Route
-              path="/admin/grades"
-              element={
-                <GuardedLayout allowedRoles={['ADMIN']}>
-                  <GradesPage />
-                </GuardedLayout>
-              }
-            />
-            <Route
-              path="/admin/attendance"
-              element={
-                <GuardedLayout allowedRoles={['ADMIN']}>
-                  <AttendancePage />
-                </GuardedLayout>
+                <ProtectedRoute allowedRoles={['ADMIN']}>
+                  <AdminLayout>
+                    <AdminEnrollmentPage />
+                  </AdminLayout>
+                </ProtectedRoute>
               }
             />
 
@@ -170,59 +133,53 @@ export default function App() {
             <Route
               path="/teacher/classes"
               element={
-                <GuardedLayout allowedRoles={['TEACHER']}>
-                  <ClassroomsPage />
-                </GuardedLayout>
-              }
-            />
-            <Route
-              path="/teacher/students"
-              element={
-                <GuardedLayout allowedRoles={['TEACHER']}>
-                  <StudentsPage />
-                </GuardedLayout>
-              }
-            />
-            <Route
-              path="/teacher/grades"
-              element={
-                <GuardedLayout allowedRoles={['TEACHER']}>
-                  <GradesPage />
-                </GuardedLayout>
+                <ProtectedRoute allowedRoles={['TEACHER']}>
+                  <TeacherLayout>
+                    <TeacherClassesPage />
+                  </TeacherLayout>
+                </ProtectedRoute>
               }
             />
             <Route
               path="/teacher/attendance"
               element={
-                <GuardedLayout allowedRoles={['TEACHER']}>
-                  <AttendancePage />
-                </GuardedLayout>
+                <ProtectedRoute allowedRoles={['TEACHER']}>
+                  <TeacherLayout>
+                    <TeacherAttendancePage />
+                  </TeacherLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/teacher/grades"
+              element={
+                <ProtectedRoute allowedRoles={['TEACHER']}>
+                  <TeacherLayout>
+                    <TeacherGradesPage />
+                  </TeacherLayout>
+                </ProtectedRoute>
               }
             />
 
             {/* Student routes */}
             <Route
-              path="/student/classes"
+              path="/student/attendance"
               element={
-                <GuardedLayout allowedRoles={['STUDENT']}>
-                  <ClassroomsPage />
-                </GuardedLayout>
+                <ProtectedRoute allowedRoles={['STUDENT']}>
+                  <StudentLayout>
+                    <StudentAttendancePage />
+                  </StudentLayout>
+                </ProtectedRoute>
               }
             />
             <Route
               path="/student/grades"
               element={
-                <GuardedLayout allowedRoles={['STUDENT']}>
-                  <GradesPage />
-                </GuardedLayout>
-              }
-            />
-            <Route
-              path="/student/attendance"
-              element={
-                <GuardedLayout allowedRoles={['STUDENT']}>
-                  <AttendancePage />
-                </GuardedLayout>
+                <ProtectedRoute allowedRoles={['STUDENT']}>
+                  <StudentLayout>
+                    <StudentGradesPage />
+                  </StudentLayout>
+                </ProtectedRoute>
               }
             />
 

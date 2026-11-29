@@ -1,37 +1,51 @@
+import type {ComponentType} from 'react';
+import {
+  CheckCircle2,
+  Clock,
+  Info,
+  MinusCircle,
+  XCircle,
+} from 'lucide-react';
+import {km} from '@/src/lib/i18n/km';
 import {cn} from '@/src/lib/utils';
 
-const STATUS_MAP: Record<string, {label: string; cls: string}> = {
-  PRESENT: {label: 'Present', cls: 'bg-emerald-50 text-emerald-700'},
-  LATE: {label: 'Late', cls: 'bg-amber-50 text-amber-700'},
-  ABSENT: {label: 'Absent', cls: 'bg-red-50 text-red-700'},
-  EXCUSED: {label: 'Excused', cls: 'bg-slate-100 text-slate-700'},
-  ACTIVE: {label: 'Active', cls: 'bg-emerald-50 text-emerald-700'},
-  INACTIVE: {label: 'Inactive', cls: 'bg-slate-100 text-slate-600'},
-  ON_LEAVE: {label: 'On Leave', cls: 'bg-amber-50 text-amber-700'},
-  ENROLLED: {label: 'Enrolled', cls: 'bg-emerald-50 text-emerald-700'},
-  COMPLETED: {label: 'Completed', cls: 'bg-[#EEF1FF] text-[#4F5DF5]'},
-  WITHDRAWN: {label: 'Withdrawn', cls: 'bg-red-50 text-red-700'},
-  ACADEMIC: {label: 'Academic', cls: 'bg-[#EEF1FF] text-[#4F5DF5]'},
-  EVENT: {label: 'Event', cls: 'bg-emerald-50 text-emerald-700'},
-  URGENT: {label: 'Urgent', cls: 'bg-red-50 text-red-700'},
-  GENERAL: {label: 'General', cls: 'bg-slate-100 text-slate-700'},
+interface StatusEntry {
+  label: string;
+  cls: string;
+  Icon: ComponentType<{className?: string}>;
+}
+
+const STATUS_MAP: Record<string, StatusEntry> = {
+  PRESENT: {label: km.statuses.PRESENT, cls: 'text-emerald-700', Icon: CheckCircle2},
+  LATE: {label: km.statuses.LATE, cls: 'text-amber-700', Icon: Clock},
+  ABSENT: {label: km.statuses.ABSENT, cls: 'text-red-700', Icon: XCircle},
+  EXCUSED: {label: km.statuses.EXCUSED, cls: 'text-slate-600', Icon: MinusCircle},
+  ACTIVE: {label: km.statuses.ACTIVE, cls: 'text-emerald-700', Icon: CheckCircle2},
+  INACTIVE: {label: km.statuses.INACTIVE, cls: 'text-slate-500', Icon: MinusCircle},
+  ENROLLED: {label: km.statuses.ENROLLED, cls: 'text-emerald-700', Icon: CheckCircle2},
+  COMPLETED: {label: km.statuses.COMPLETED, cls: 'text-[#4F5DF5]', Icon: CheckCircle2},
+  WITHDRAWN: {label: km.statuses.WITHDRAWN, cls: 'text-red-700', Icon: XCircle},
 };
 
 export function StatusText({status, className}: {status: string; className?: string}) {
   const key = status.toUpperCase();
   const entry = STATUS_MAP[key] || {
     label: status,
-    cls: 'bg-slate-100 text-slate-700',
+    cls: 'text-slate-600',
+    Icon: Info,
   };
+  const Icon = entry.Icon;
+
   return (
     <span
       className={cn(
-        'inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap shrink-0',
+        'inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap shrink-0',
         entry.cls,
         className,
       )}
     >
-      {entry.label}
+      <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+      <span>{entry.label}</span>
     </span>
   );
 }

@@ -1,12 +1,13 @@
 import {AlertTriangle} from 'lucide-react';
+import {km} from '@/src/lib/i18n/km';
 import {Modal} from './Modal';
 
 interface ConfirmDialogProps {
   open: boolean;
   onClose: () => void;
   onConfirm: () => void;
-  title: string;
-  message: string;
+  title?: string;
+  message?: string;
   confirmLabel?: string;
   isLoading?: boolean;
 }
@@ -15,9 +16,9 @@ export function ConfirmDialog({
   open,
   onClose,
   onConfirm,
-  title,
-  message,
-  confirmLabel = 'Delete',
+  title = km.common.confirmDeleteTitle,
+  message = km.common.confirmDelete,
+  confirmLabel = km.common.delete,
   isLoading = false,
 }: ConfirmDialogProps) {
   return (
@@ -35,7 +36,7 @@ export function ConfirmDialog({
           disabled={isLoading}
           className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
         >
-          Cancel
+          {km.common.cancel}
         </button>
         <button
           type="button"
@@ -43,7 +44,7 @@ export function ConfirmDialog({
           disabled={isLoading}
           className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
         >
-          {isLoading ? 'Deleting...' : confirmLabel}
+          {isLoading ? km.common.deleting : confirmLabel}
         </button>
       </div>
     </Modal>

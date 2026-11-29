@@ -7,7 +7,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/admin/classrooms")
-@PreAuthorize("hasRole('ADMIN')")
 public class ClassroomController {
 
     private final ClassroomService classroomService;
@@ -17,11 +16,13 @@ public class ClassroomController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     public ResponseEntity<List<Classroom>> findAll() {
         return ResponseEntity.ok(classroomService.findAll());
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     public ResponseEntity<Classroom> findById(@PathVariable Long id) {
         return classroomService.findById(id)
                 .map(ResponseEntity::ok)
@@ -29,16 +30,19 @@ public class ClassroomController {
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Classroom> create(@RequestBody Classroom classroom) {
         return ResponseEntity.ok(classroomService.create(classroom));
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Classroom> update(@PathVariable Long id, @RequestBody Classroom classroom) {
         return ResponseEntity.ok(classroomService.update(id, classroom));
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         classroomService.delete(id);
         return ResponseEntity.noContent().build();

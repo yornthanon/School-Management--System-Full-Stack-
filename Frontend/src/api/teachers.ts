@@ -18,11 +18,16 @@ export const teachersApi = {
     const {data} = await apiClient.get<{count: number}>('/teachers/count');
     return data;
   },
-  create: async (payload: Partial<Teacher>): Promise<Teacher> => {
+  create: async (
+    payload: Partial<Teacher> & {createLogin?: boolean; password?: string},
+  ): Promise<Teacher> => {
     const {data} = await apiClient.post<Teacher>('/teachers', payload);
     return data;
   },
-  update: async (id: number, payload: Partial<Teacher>): Promise<Teacher> => {
+  update: async (
+    id: number,
+    payload: Partial<Teacher> & {createLogin?: boolean; password?: string},
+  ): Promise<Teacher> => {
     const {data} = await apiClient.put<Teacher>(`/teachers/${id}`, payload);
     return data;
   },
