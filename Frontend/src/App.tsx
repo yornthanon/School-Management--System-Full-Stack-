@@ -9,10 +9,11 @@ import {
 } from '@/src/components/layout/RouteGuards';
 import {StudentLayout} from '@/src/components/layout/StudentLayout';
 import {TeacherLayout} from '@/src/components/layout/TeacherLayout';
-import {AuthProvider} from '@/src/hooks/useAuth';
+import {AuthProvider, useAuth} from '@/src/hooks/useAuth';
 import {ForbiddenPage} from '@/src/pages/ForbiddenPage';
 import {LoginPage} from '@/src/pages/LoginPage';
 import {NotFoundPage} from '@/src/pages/NotFoundPage';
+import {ProfilePage} from '@/src/pages/ProfilePage';
 import {ClassroomDetailPage as AdminClassroomDetailPage} from '@/src/pages/admin/ClassroomDetailPage';
 import {ClassroomsPage as AdminClassroomsPage} from '@/src/pages/admin/ClassroomsPage';
 import {DashboardPage as AdminDashboardPage} from '@/src/pages/admin/DashboardPage';
@@ -36,6 +37,32 @@ const queryClient = new QueryClient({
   },
 });
 
+function ProfileRoute() {
+  const {user} = useAuth();
+
+  if (user?.role === 'ADMIN') {
+    return (
+      <AdminLayout>
+        <ProfilePage />
+      </AdminLayout>
+    );
+  }
+
+  if (user?.role === 'TEACHER') {
+    return (
+      <TeacherLayout>
+        <ProfilePage />
+      </TeacherLayout>
+    );
+  }
+
+  return (
+    <StudentLayout>
+      <ProfilePage />
+    </StudentLayout>
+  );
+}
+
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -56,6 +83,14 @@ export default function App() {
               }
             />
             <Route path="/forbidden" element={<ForbiddenPage />} />
+            <Route
+              path="/profile"
+              element={
+                <ProtectedRoute>
+                  <ProfileRoute />
+                </ProtectedRoute>
+              }
+            />
 
             {/* Admin routes */}
             <Route

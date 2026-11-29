@@ -8,6 +8,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Search,
+  UserCog,
   X,
 } from 'lucide-react';
 import {Avatar} from '@/src/components/ui/Avatar';
@@ -335,6 +336,17 @@ export function WorkspaceShell({
                     <p className="text-[11px] text-slate-500 truncate mt-0.5">{secondaryLine}</p>
                     <p className="text-[11px] text-[#4F5DF5] font-medium mt-0.5">{roleLabel}</p>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      navigate('/profile');
+                    }}
+                    className="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2"
+                  >
+                    <UserCog className="w-3.5 h-3.5 shrink-0" />
+                    <span>Profile &amp; Password</span>
+                  </button>
                   <button
                     type="button"
                     onClick={logout}
