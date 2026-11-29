@@ -1,7 +1,10 @@
 import axios from 'axios';
 
 const envBase = import.meta.env.VITE_API_BASE_URL as string | undefined;
-export const API_BASE_URL = envBase && envBase.trim() ? envBase.trim() : 'http://localhost:8080/api';
+// The frontend server mounts the application API at /api in both dev and prod.
+// Keep this same-origin by default; VITE_API_BASE_URL can still override it
+// when the Spring Boot backend is running separately.
+export const API_BASE_URL = envBase && envBase.trim() ? envBase.trim() : '/api';
 
 let inMemoryToken: string | null = null;
 let unauthorizedHandler: (() => void) | null = null;
