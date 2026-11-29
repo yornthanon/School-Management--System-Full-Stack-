@@ -1,29 +1,26 @@
 spring:
   datasource:
-    url: jdbc:h2:mem:school;DB_CLOSE_DELAY=-1;MODE=PostgreSQL
+    url: jdbc:h2:mem:school_db;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
     username: sa
-    password:
+    password: ${DB_PASSWORD:YOUR_NEON_PASSWORD}
   jpa:
     hibernate:
       ddl-auto: create-drop
     open-in-view: false
     show-sql: false
-    database-platform: org.hibernate.dialect.H2Dialect
-  h2:
-    console:
-      enabled: true
-      path: /h2-console
+    properties:
+      hibernate:
+        format_sql: true
   flyway:
     enabled: false
-
 server:
   port: 8080
-
 jwt:
   secret: ${JWT_SECRET:dGhpcyBpcyBkZXZlbG9wbWVudCBzZWNyZXQ=}
   expiration: ${JWT_EXPIRATION:86400000}
-
 app:
-  admin:
-    username: ${ADMIN_USERNAME:admin}
-    password: ${ADMIN_PASSWORD:admin123}
+  security:
+    jwt:
+      secret: ${JWT_SECRET:dGhpcyBpcyBkZXZlbG9wbWVudCBzZWNyZXQ=}
+      expiration: ${JWT_EXPIRATION:86400000}

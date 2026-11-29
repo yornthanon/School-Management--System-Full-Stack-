@@ -6,7 +6,7 @@ import {createApiRouter} from './server/routes.ts';
 
 async function startServer() {
   const app = express();
-  const port = Number(process.env.PORT) || 3000;
+  const preferredPort = Number(process.env.PORT) || 3000;
   const isProd = process.env.NODE_ENV === 'production';
 
   app.set('trust proxy', 1);
@@ -34,9 +34,26 @@ async function startServer() {
     });
   }
 
-  app.listen(port, '0.0.0.0', () => {
-    console.log(`Scholara server running on http://0.0.0.0:${port}`);
-  });
+  const host = '0.0.0.0';
+  const maxPortAttempts = 10;
+
+  function listenWithFallback(port: number, attemptsLeft: number): void {
+    const server = app.listen(port, host, () => {
+      console.log(`Scholara server running on http://${host}:${port}`);
+    });
+
+    server.on('error', (error: NodeJS.ErrnoException) => {
+      if (error.code === 'EADDRINUSE' && attemptsLeft > 0) {
+        const nextPort = port + 1;
+        console.warn(`Port ${port} is busy, trying ${nextPort}...`);
+        listenWithFallback(nextPort, attemptsLeft - 1);
+        return;
+      }
+      throw error;
+    });
+  }
+
+  listenWithFallback(preferredPort, maxPortAttempts);
 }
 
 startServer();
