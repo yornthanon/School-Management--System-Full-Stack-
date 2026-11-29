@@ -2,11 +2,12 @@
   "name": "school-management-system",
   "private": true,
   "workspaces": [
-    "frontend"
+    "Frontend"
   ],
   "scripts": {
-    "dev": "npm --prefix frontend run dev -- --host 0.0.0.0 --port 3000",
-    "build": "npm --prefix frontend run build",
-    "lint": "npm --prefix frontend run lint"
+    "dev": "npm --prefix Frontend run dev",
+    "start": "npm --prefix Frontend run start",
+    "build": "npm --prefix Frontend run build",
+    "lint": "npm --prefix Frontend run lint"
   }
 }
