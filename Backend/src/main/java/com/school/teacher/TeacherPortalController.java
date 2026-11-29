@@ -29,6 +29,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.*;
 
@@ -705,7 +706,7 @@ public class TeacherPortalController {
         rec.setRemark(req.getRemark() != null ? req.getRemark().trim() : "");
         rec.setUpdatedById(user.getId());
         rec.setUpdatedByName(user.getFullName());
-        rec.setUpdatedAt(today);
+        rec.setUpdatedAt(Instant.parse(today));
 
         HomeroomRemark saved = homeroomRemarkRepository.save(rec);
         k12AcademicService.recordAudit("HOMEROOM_REMARK_SAVED", "HomeroomRemark", saved.getId(),
