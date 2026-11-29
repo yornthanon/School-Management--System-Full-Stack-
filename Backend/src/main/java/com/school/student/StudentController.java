@@ -147,6 +147,28 @@ public class StudentController {
         return ResponseEntity.ok(Map.of("message", "Student archived"));
     }
 
+    @PutMapping("/{id}/status")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> updateStatus(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> body
+    ) {
+        String status = body != null ? body.get("status") : "ACTIVE";
+        Student updated = studentService.toggleStatus(id, status);
+        return ResponseEntity.ok(studentService.enrich(updated));
+    }
+
+    @PutMapping("/{id}/reset-password")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, String>> resetPassword(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> body
+    ) {
+        String newPassword = body != null ? body.get("newPassword") : null;
+        studentService.resetPassword(id, newPassword);
+        return ResponseEntity.ok(Map.of("message", "Student password reset successfully"));
+    }
+
     @Data
     public static class ImportStudentsRequest {
         private List<StudentService.StudentPayload> rows;

@@ -200,6 +200,48 @@ public class TeacherService {
     }
 
     @Transactional
+    public Teacher toggleStatus(Long id, String newStatus) {
+        Teacher teacher = teacherRepository.findById(id)
+                .filter(t -> t.getDeletedAt() == null)
+                .orElseThrow(() -> new ResourceNotFoundException("Teacher not found: " + id));
+        String status = (newStatus != null && !newStatus.isBlank()) ? newStatus.trim().toUpperCase() : "ACTIVE";
+        teacher.setStatus(status);
+        if (teacher.getUserId() != null) {
+            userRepository.findById(teacher.getUserId()).ifPresent(user -> {
+                user.setActive("ACTIVE".equalsIgnoreCase(status));
+                userRepository.save(user);
+            });
+        }
+        return teacherRepository.save(teacher);
+    }
+
+    @Transactional
+    public void resetPassword(Long id, String newPassword) {
+        if (newPassword == null || newPassword.trim().length() < 6) {
+            throw new IllegalArgumentException("Password must be at least 6 characters");
+        }
+        Teacher teacher = teacherRepository.findById(id)
+                .filter(t -> t.getDeletedAt() == null)
+                .orElseThrow(() -> new ResourceNotFoundException("Teacher not found: " + id));
+        if (teacher.getUserId() == null) {
+            User user = new User();
+            user.setUsername(teacher.getUsername());
+            user.setFullName(teacher.getFullName());
+            user.setEmail(teacher.getEmail());
+            user.setRole(Role.TEACHER);
+            user.setPassword(passwordEncoder.encode(newPassword.trim()));
+            user.setActive(true);
+            teacher.setUserId(userRepository.save(user).getId());
+            teacherRepository.save(teacher);
+        } else {
+            User user = userRepository.findById(teacher.getUserId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Linked user account not found"));
+            user.setPassword(passwordEncoder.encode(newPassword.trim()));
+            userRepository.save(user);
+        }
+    }
+
+    @Transactional
     public void delete(Long id) {
         Teacher teacher = teacherRepository.findById(id)
                 .filter(t -> t.getDeletedAt() == null)

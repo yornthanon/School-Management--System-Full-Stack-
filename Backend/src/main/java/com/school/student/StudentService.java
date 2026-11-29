@@ -124,6 +124,7 @@ public class StudentService {
         dto.put("guardianName", s.getGuardianName() != null ? s.getGuardianName() : "");
         dto.put("guardianPhone", s.getGuardianPhone() != null ? s.getGuardianPhone() : "");
         dto.put("dateOfBirth", s.getDateOfBirth() != null ? s.getDateOfBirth() : "");
+        dto.put("address", s.getAddress() != null ? s.getAddress() : "");
         dto.put("admissionDate", s.getAdmissionDate() != null ? s.getAdmissionDate() : "");
         dto.put("status", s.getStatus());
         dto.put("avatarIndex", s.getAvatarIndex() != null ? s.getAvatarIndex() : 2);
@@ -194,6 +195,7 @@ public class StudentService {
         student.setDateOfBirth(payload.getDateOfBirth() != null && !payload.getDateOfBirth().isBlank()
                 ? payload.getDateOfBirth().trim()
                 : "2010-01-01");
+        student.setAddress(payload.getAddress() != null ? payload.getAddress().trim() : "");
         student.setAdmissionDate(payload.getAdmissionDate() != null && !payload.getAdmissionDate().isBlank()
                 ? payload.getAdmissionDate().trim()
                 : LocalDate.now().toString());
@@ -261,6 +263,9 @@ public class StudentService {
         if (details.getDateOfBirth() != null && !details.getDateOfBirth().isBlank()) {
             student.setDateOfBirth(details.getDateOfBirth().trim());
         }
+        if (details.getAddress() != null) {
+            student.setAddress(details.getAddress().trim());
+        }
         if (details.getAdmissionDate() != null && !details.getAdmissionDate().isBlank()) {
             student.setAdmissionDate(details.getAdmissionDate().trim());
         }
@@ -274,6 +279,48 @@ public class StudentService {
         k12AcademicService.recordAudit("STUDENT_UPDATED", "Student", saved.getId(),
                 "Updated student " + saved.getFullName() + " (status: " + saved.getStatus() + ")");
         return saved;
+    }
+
+    @Transactional
+    public Student toggleStatus(Long id, String newStatus) {
+        Student student = studentRepository.findById(id)
+                .filter(s -> s.getDeletedAt() == null)
+                .orElseThrow(() -> new ResourceNotFoundException("Student not found: " + id));
+        String status = normalizeStatus(newStatus);
+        student.setStatus(status);
+        if (student.getUserId() != null) {
+            userRepository.findById(student.getUserId()).ifPresent(u -> {
+                u.setActive("ACTIVE".equalsIgnoreCase(status));
+                userRepository.save(u);
+            });
+        }
+        return studentRepository.save(student);
+    }
+
+    @Transactional
+    public void resetPassword(Long id, String newPassword) {
+        if (newPassword == null || newPassword.trim().length() < 6) {
+            throw new IllegalArgumentException("Password must be at least 6 characters");
+        }
+        Student student = studentRepository.findById(id)
+                .filter(s -> s.getDeletedAt() == null)
+                .orElseThrow(() -> new ResourceNotFoundException("Student not found: " + id));
+        if (student.getUserId() == null) {
+            User user = new User();
+            user.setUsername(student.getUsername());
+            user.setFullName(student.getFullName());
+            user.setEmail(student.getEmail());
+            user.setRole(Role.STUDENT);
+            user.setPassword(passwordEncoder.encode(newPassword.trim()));
+            user.setActive(true);
+            student.setUserId(userRepository.save(user).getId());
+            studentRepository.save(student);
+        } else {
+            User user = userRepository.findById(student.getUserId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Linked user account not found"));
+            user.setPassword(passwordEncoder.encode(newPassword.trim()));
+            userRepository.save(user);
+        }
     }
 
     @Transactional
@@ -368,6 +415,7 @@ public class StudentService {
         private String guardianName;
         private String guardianPhone;
         private String dateOfBirth;
+        private String address;
         private String admissionDate;
         private String status;
         private Integer avatarIndex;

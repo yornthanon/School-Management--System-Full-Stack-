@@ -8,6 +8,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Search,
+  Sparkles,
   UserCog,
   X,
 } from 'lucide-react';
@@ -117,12 +118,12 @@ export function WorkspaceShell({
   const secondaryLine = user?.email || user?.username || '';
 
   return (
-    <div className="min-h-screen bg-[#F7F8FA] text-slate-900 flex print:bg-white">
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex print:bg-white">
       {/* Desktop Sidebar */}
       <aside
         className={cn(
-          'hidden lg:flex flex-col bg-white border-r border-slate-200/80 shrink-0 transition-all duration-200 sticky top-0 h-screen print:hidden',
-          collapsed ? 'w-[72px]' : 'w-[260px]',
+          'hidden lg:flex flex-col bg-white border-r border-slate-200/90 shrink-0 transition-all duration-200 sticky top-0 h-screen z-20 print:hidden',
+          collapsed ? 'w-[72px]' : 'w-[264px]',
         )}
       >
         <div
@@ -133,15 +134,20 @@ export function WorkspaceShell({
         >
           <NavLink
             to={homePath}
-            className="flex items-center gap-2.5 min-w-0 focus-visible:outline-none"
+            className="flex items-center gap-2.5 min-w-0 focus-visible:outline-none group"
           >
-            <div className="w-8 h-8 rounded-lg bg-[#4F5DF5] text-white flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white flex items-center justify-center shrink-0 shadow-xs group-hover:shadow-sm transition-shadow">
               <GraduationCap className="w-4 h-4" />
             </div>
             {!collapsed ? (
-              <span className="font-display font-bold text-base tracking-tight text-slate-900 whitespace-nowrap">
-                {km.brand.name}
-              </span>
+              <div className="flex flex-col min-w-0">
+                <span className="font-display font-bold text-base tracking-tight text-slate-900 whitespace-nowrap leading-tight">
+                  {km.brand.name}
+                </span>
+                <span className="text-[10px] text-slate-400 font-medium tracking-wide uppercase">
+                  School System
+                </span>
+              </div>
             ) : null}
           </NavLink>
           {!collapsed ? (
@@ -166,16 +172,27 @@ export function WorkspaceShell({
                 title={collapsed ? item.label : undefined}
                 className={({isActive}) =>
                   cn(
-                    'flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-medium transition-colors whitespace-nowrap',
+                    'flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-medium transition-all duration-150 whitespace-nowrap group',
                     collapsed ? 'justify-center px-2' : '',
                     isActive
-                      ? 'bg-[#EEF1FF] text-[#4F5DF5]'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50',
+                      ? 'bg-indigo-50/90 text-indigo-700 font-semibold shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50/80',
                   )
                 }
               >
-                <Icon className="w-4 h-4 shrink-0" />
-                {!collapsed ? <span className="truncate">{item.label}</span> : null}
+                {({isActive}) => (
+                  <>
+                    <Icon
+                      className={cn(
+                        'w-4 h-4 shrink-0 transition-colors',
+                        isActive
+                          ? 'text-indigo-600'
+                          : 'text-slate-400 group-hover:text-slate-600',
+                      )}
+                    />
+                    {!collapsed ? <span className="truncate">{item.label}</span> : null}
+                  </>
+                )}
               </NavLink>
             );
           })}
@@ -192,14 +209,27 @@ export function WorkspaceShell({
               <PanelLeftOpen className="w-4 h-4" />
             </button>
           ) : (
-            <button
-              type="button"
-              onClick={logout}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium text-slate-600 hover:text-red-600 hover:bg-red-50 transition-colors whitespace-nowrap"
-            >
-              <LogOut className="w-4 h-4 shrink-0" />
-              <span>{km.common.signOut}</span>
-            </button>
+            <div className="space-y-1.5">
+              <div className="px-2 py-1.5 rounded-lg bg-slate-50/80 border border-slate-100 flex items-center gap-2.5">
+                <Avatar name={displayName} indexOrRole={user?.role} size="sm" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-slate-800 truncate leading-none">
+                    {displayName}
+                  </p>
+                  <p className="text-[10px] text-indigo-600 font-medium uppercase tracking-wider mt-1 leading-none">
+                    {roleLabel}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={logout}
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[12px] font-medium text-slate-500 hover:text-rose-600 hover:bg-rose-50/80 transition-colors whitespace-nowrap"
+              >
+                <LogOut className="w-3.5 h-3.5 shrink-0" />
+                <span>{km.common.signOut}</span>
+              </button>
+            </div>
           )}
         </div>
       </aside>
@@ -208,14 +238,14 @@ export function WorkspaceShell({
       {mobileOpen ? (
         <div className="fixed inset-0 z-50 lg:hidden flex print:hidden">
           <div
-            className="fixed inset-0 bg-slate-900/40"
+            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
             onClick={() => setMobileOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative z-10 w-[260px] max-w-[82vw] bg-white h-full flex flex-col border-r border-slate-200">
+          <aside className="relative z-10 w-[270px] max-w-[82vw] bg-white h-full flex flex-col border-r border-slate-200 shadow-modal">
             <div className="h-16 px-4 flex items-center justify-between border-b border-slate-100">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-[#4F5DF5] text-white flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-indigo-600 to-indigo-500 text-white flex items-center justify-center shadow-xs">
                   <GraduationCap className="w-4 h-4" />
                 </div>
                 <span className="font-display font-bold text-base text-slate-900">
@@ -242,7 +272,7 @@ export function WorkspaceShell({
                       cn(
                         'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
                         isActive
-                          ? 'bg-[#EEF1FF] text-[#4F5DF5]'
+                          ? 'bg-indigo-50 text-indigo-700 font-semibold'
                           : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
                       )
                     }
@@ -257,7 +287,7 @@ export function WorkspaceShell({
               <button
                 type="button"
                 onClick={logout}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 transition-colors"
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium text-rose-600 hover:bg-rose-50 transition-colors"
               >
                 <LogOut className="w-4 h-4" />
                 <span>{km.common.signOut}</span>
@@ -269,7 +299,7 @@ export function WorkspaceShell({
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-16 bg-white border-b border-slate-200/80 px-4 sm:px-6 flex items-center justify-between gap-6 sticky top-0 z-30 print:hidden">
+        <header className="h-16 bg-white/85 backdrop-blur-md border-b border-slate-200/90 px-4 sm:px-6 flex items-center justify-between gap-6 sticky top-0 z-30 print:hidden shadow-xs">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -296,9 +326,9 @@ export function WorkspaceShell({
                   key={tab.to}
                   to={tab.to}
                   className={cn(
-                    'h-full inline-flex items-center text-[13px] font-medium border-b-2 transition-colors whitespace-nowrap shrink-0',
+                    'h-full inline-flex items-center text-[13px] font-medium border-b-2 transition-all whitespace-nowrap shrink-0',
                     active
-                      ? 'border-[#4F5DF5] text-[#4F5DF5]'
+                      ? 'border-indigo-600 text-indigo-600 font-semibold'
                       : 'border-transparent text-slate-500 hover:text-slate-900',
                   )}
                 >
@@ -312,11 +342,11 @@ export function WorkspaceShell({
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-[#F8F9FB] text-slate-500 hover:text-slate-800 hover:border-slate-300 transition-colors text-xs whitespace-nowrap shrink-0"
+              className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200/80 bg-slate-50 text-slate-500 hover:text-slate-800 hover:border-slate-300 hover:bg-white transition-all text-xs whitespace-nowrap shrink-0 shadow-2xs"
             >
-              <Search className="w-3.5 h-3.5" />
-              <span className="pr-2">{km.common.quickJump}</span>
-              <kbd className="px-1.5 py-0.5 text-[10px] font-mono bg-white border border-slate-200 rounded text-slate-500">
+              <Search className="w-3.5 h-3.5 text-slate-400" />
+              <span className="pr-1 text-slate-600">{km.common.quickJump}</span>
+              <kbd className="px-1.5 py-0.5 text-[10px] font-mono bg-white border border-slate-200 rounded text-slate-500 shadow-2xs">
                 ⌘K
               </kbd>
             </button>
@@ -326,25 +356,27 @@ export function WorkspaceShell({
                 type="button"
                 onClick={() => setUserMenuOpen((prev) => !prev)}
                 aria-label={km.common.accountMenu}
-                className="flex items-center gap-2 pl-1.5 pr-2 py-1 rounded-lg hover:bg-slate-100 transition-colors whitespace-nowrap shrink-0"
+                className="flex items-center gap-2 pl-1.5 pr-2 py-1 rounded-lg hover:bg-slate-100/80 transition-colors whitespace-nowrap shrink-0 border border-transparent hover:border-slate-200/60"
               >
                 <Avatar name={displayName} indexOrRole={user?.role} size="sm" />
                 <div className="hidden md:block text-left">
-                  <div className="text-xs font-medium text-slate-900 leading-none">
+                  <div className="text-xs font-semibold text-slate-900 leading-none">
                     {displayName}
                   </div>
-                  <div className="text-[11px] text-slate-500 leading-none mt-1">
+                  <div className="text-[10px] text-slate-500 font-medium leading-none mt-1">
                     {roleLabel}
                   </div>
                 </div>
                 <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
               </button>
               {userMenuOpen ? (
-                <div className="absolute right-0 mt-2 w-56 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-40">
-                  <div className="px-3.5 py-2 border-b border-slate-100">
+                <div className="absolute right-0 mt-2 w-56 bg-white border border-slate-200/90 rounded-xl shadow-modal py-1.5 z-40 transition-all duration-150">
+                  <div className="px-3.5 py-2.5 border-b border-slate-100 bg-slate-50/50">
                     <p className="text-xs font-semibold text-slate-900 truncate">{displayName}</p>
                     <p className="text-[11px] text-slate-500 truncate mt-0.5">{secondaryLine}</p>
-                    <p className="text-[11px] text-[#4F5DF5] font-medium mt-0.5">{roleLabel}</p>
+                    <span className="inline-block mt-1.5 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100">
+                      {roleLabel}
+                    </span>
                   </div>
                   <button
                     type="button"
@@ -352,15 +384,15 @@ export function WorkspaceShell({
                       setUserMenuOpen(false);
                       navigate('/profile');
                     }}
-                    className="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2"
+                    className="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 transition-colors cursor-pointer"
                   >
-                    <UserCog className="w-3.5 h-3.5 shrink-0" />
+                    <UserCog className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                     <span>Profile &amp; Password</span>
                   </button>
                   <button
                     type="button"
                     onClick={logout}
-                    className="w-full text-left px-3.5 py-2 text-xs font-medium text-red-600 hover:bg-red-50 flex items-center gap-2"
+                    className="w-full text-left px-3.5 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50/80 flex items-center gap-2.5 transition-colors cursor-pointer"
                   >
                     <LogOut className="w-3.5 h-3.5 shrink-0" />
                     <span>{km.common.signOut}</span>
@@ -371,7 +403,7 @@ export function WorkspaceShell({
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto print:p-0 print:max-w-none">
+        <main className="flex-1 p-4 sm:p-6 lg:p-7 max-w-[1440px] w-full mx-auto print:p-0 print:max-w-none">
           {children}
         </main>
       </div>
@@ -394,7 +426,7 @@ export function WorkspaceShell({
               value={quickQuery}
               onChange={(e) => setQuickQuery(e.target.value)}
               placeholder={km.common.searchModules}
-              className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4F5DF5]"
+              className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg shadow-2xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
             />
           </div>
           <div className="divide-y divide-slate-100 max-h-64 overflow-y-auto">
@@ -409,10 +441,15 @@ export function WorkspaceShell({
                     setSearchOpen(false);
                     setQuickQuery('');
                   }}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 text-sm text-slate-700 hover:bg-[#EEF1FF] hover:text-[#4F5DF5] rounded-lg transition-colors"
+                  className="w-full flex items-center justify-between px-3 py-2.5 text-sm text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 rounded-lg transition-colors group cursor-pointer"
                 >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span className="font-medium">{item.label}</span>
+                  <div className="flex items-center gap-3">
+                    <Icon className="w-4 h-4 shrink-0 text-slate-400 group-hover:text-indigo-600" />
+                    <span className="font-medium">{item.label}</span>
+                  </div>
+                  <kbd className="text-[10px] text-slate-400 group-hover:text-indigo-500 font-mono">
+                    ↵
+                  </kbd>
                 </button>
               );
             })}

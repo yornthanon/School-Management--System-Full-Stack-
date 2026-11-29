@@ -43,6 +43,9 @@ public class Student extends BaseEntity {
     @Column(name = "date_of_birth")
     private String dateOfBirth;
 
+    @Column(name = "address")
+    private String address;
+
     @Column(name = "admission_date")
     private String admissionDate;
 

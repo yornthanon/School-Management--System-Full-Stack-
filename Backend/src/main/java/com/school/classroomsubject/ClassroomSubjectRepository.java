@@ -10,6 +10,7 @@ public interface ClassroomSubjectRepository extends JpaRepository<ClassroomSubje
     List<ClassroomSubject> findByClassroomId(Long classroomId);
     List<ClassroomSubject> findByTeacherId(Long teacherId);
     List<ClassroomSubject> findBySubjectId(Long subjectId);
+    boolean existsBySubjectId(Long subjectId);
     boolean existsByClassroomIdAndSubjectId(Long classroomId, Long subjectId);
     boolean existsByClassroomIdAndTeacherId(Long classroomId, Long teacherId);
     boolean existsByClassroomIdAndSubjectIdAndTeacherId(Long classroomId, Long subjectId, Long teacherId);

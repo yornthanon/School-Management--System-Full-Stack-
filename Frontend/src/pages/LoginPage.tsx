@@ -3,7 +3,17 @@ import {useLocation, useNavigate} from 'react-router-dom';
 import {useForm} from 'react-hook-form';
 import {z} from 'zod';
 import {zodResolver} from '@hookform/resolvers/zod';
-import {GraduationCap, Lock, User} from 'lucide-react';
+import {
+  Eye,
+  EyeOff,
+  GraduationCap,
+  KeyRound,
+  Lock,
+  ShieldCheck,
+  Sparkles,
+  User,
+  UserCheck,
+} from 'lucide-react';
 import {toast} from 'sonner';
 import {getHomeRouteForRole} from '@/src/components/layout/RouteGuards';
 import {useAuth} from '@/src/hooks/useAuth';
@@ -25,11 +35,36 @@ function canRoleVisitPath(role: Role, path: string): boolean {
   return path !== '/' && path !== '/dashboard';
 }
 
+const DEMO_ACCOUNTS = [
+  {
+    role: 'Admin',
+    username: 'admin',
+    password: 'admin123',
+    icon: ShieldCheck,
+    color: 'text-indigo-600 bg-indigo-50 border-indigo-200/80 hover:bg-indigo-100/80',
+  },
+  {
+    role: 'Teacher',
+    username: 'claire.bennett',
+    password: 'teacher123',
+    icon: UserCheck,
+    color: 'text-emerald-700 bg-emerald-50 border-emerald-200/80 hover:bg-emerald-100/80',
+  },
+  {
+    role: 'Student',
+    username: 'liam.carter',
+    password: 'student123',
+    icon: GraduationCap,
+    color: 'text-purple-700 bg-purple-50 border-purple-200/80 hover:bg-purple-100/80',
+  },
+];
+
 export function LoginPage() {
   const {login} = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [formError, setFormError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   const from = (location.state as {from?: {pathname?: string}} | null)?.from?.pathname;
 
@@ -54,29 +89,49 @@ export function LoginPage() {
     }
   };
 
+  const handleQuickFill = (u: string, p: string) => {
+    loginForm.setValue('username', u, {shouldValidate: true});
+    loginForm.setValue('password', p, {shouldValidate: true});
+    setFormError(null);
+  };
+
   return (
-    <div className="min-h-screen bg-[#F7F8FA] flex flex-col justify-center py-12 px-4 sm:px-6">
+    <div className="min-h-screen bg-[#F8FAFC] flex flex-col justify-center py-12 px-4 sm:px-6 relative overflow-hidden">
+      {/* Decorative background glows */}
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-96 bg-gradient-to-b from-indigo-100/40 via-indigo-50/20 to-transparent pointer-events-none blur-3xl -z-10" />
+
       <div className="mx-auto w-full max-w-md">
-        <div className="flex flex-col items-center justify-center gap-2 mb-7 text-center">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-[#4F5DF5] text-white flex items-center justify-center shadow-xs">
-              <GraduationCap className="w-5 h-5" />
+        {/* Brand Header */}
+        <div className="flex flex-col items-center justify-center gap-2 mb-8 text-center">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-indigo-600 via-indigo-600 to-indigo-500 text-white flex items-center justify-center shadow-md">
+              <GraduationCap className="w-6 h-6" />
             </div>
-            <span className="font-display font-bold text-2xl tracking-tight text-slate-900">
-              {km.brand.name}
-            </span>
+            <div className="text-left">
+              <span className="font-display font-bold text-2xl tracking-tight text-slate-900 block leading-none">
+                {km.brand.name}
+              </span>
+              <span className="text-[11px] font-semibold text-indigo-600 tracking-wide uppercase mt-1 block">
+                Enterprise Education
+              </span>
+            </div>
           </div>
-          <p className="text-xs text-slate-500">{km.brand.highSchoolSubtitle}</p>
+          <p className="text-xs text-slate-500 mt-2 max-w-xs">{km.brand.highSchoolSubtitle}</p>
         </div>
 
-        <div className="bg-white border border-slate-200/80 rounded-xl p-7 shadow-xs">
-          <h1 className="font-display text-xl font-bold text-slate-900">{km.auth.title}</h1>
-          <p className="mt-1.5 text-xs text-slate-500 leading-relaxed">{km.auth.subtitle}</p>
+        {/* Login Card */}
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-7 sm:p-8 shadow-card hover:shadow-card-hover transition-shadow duration-200">
+          <div className="border-b border-slate-100 pb-5">
+            <h1 className="font-display text-xl font-bold text-slate-900 tracking-tight">
+              {km.auth.title}
+            </h1>
+            <p className="mt-1 text-xs text-slate-500 leading-relaxed">{km.auth.subtitle}</p>
+          </div>
 
           {formError ? (
             <div
               role="alert"
-              className="mt-4 px-3.5 py-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 leading-relaxed"
+              className="mt-5 px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700 leading-relaxed"
             >
               {formError}
             </div>
@@ -91,43 +146,53 @@ export function LoginPage() {
                 {km.auth.usernameLabel}
               </label>
               <div className="relative">
-                <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   id="login-username"
                   type="text"
                   autoComplete="username"
                   {...loginForm.register('username')}
                   placeholder={km.auth.usernamePlaceholder}
-                  className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4F5DF5]"
+                  className="w-full pl-9 pr-3 py-2 text-sm text-slate-900 bg-white border border-slate-200 rounded-lg shadow-2xs transition-all placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
                 />
               </div>
               {loginForm.formState.errors.username ? (
-                <p className="mt-1 text-xs text-red-600">
+                <p className="mt-1 text-xs text-rose-600 font-medium">
                   {loginForm.formState.errors.username.message}
                 </p>
               ) : null}
             </div>
 
             <div>
-              <label
-                htmlFor="login-password"
-                className="block text-xs font-medium text-slate-700 mb-1.5"
-              >
-                {km.auth.passwordLabel}
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label
+                  htmlFor="login-password"
+                  className="block text-xs font-medium text-slate-700"
+                >
+                  {km.auth.passwordLabel}
+                </label>
+              </div>
               <div className="relative">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   id="login-password"
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
                   {...loginForm.register('password')}
                   placeholder={km.auth.passwordPlaceholder}
-                  className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4F5DF5]"
+                  className="w-full pl-9 pr-10 py-2 text-sm text-slate-900 bg-white border border-slate-200 rounded-lg shadow-2xs transition-all placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 focus:outline-none"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
               {loginForm.formState.errors.password ? (
-                <p className="mt-1 text-xs text-red-600">
+                <p className="mt-1 text-xs text-rose-600 font-medium">
                   {loginForm.formState.errors.password.message}
                 </p>
               ) : null}
@@ -136,12 +201,41 @@ export function LoginPage() {
             <button
               type="submit"
               disabled={loginForm.formState.isSubmitting}
-              className="w-full py-2.5 px-4 text-sm font-medium text-white bg-[#4F5DF5] hover:bg-[#434EE4] rounded-lg transition-colors disabled:opacity-50"
+              className="w-full py-2.5 px-4 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 rounded-lg shadow-xs transition-all duration-150 active:scale-[0.99] disabled:opacity-50 disabled:pointer-events-none cursor-pointer mt-2"
             >
               {loginForm.formState.isSubmitting ? km.common.loggingIn : km.common.login}
             </button>
           </form>
+
+          {/* Quick Demo Switcher */}
+          <div className="mt-7 pt-5 border-t border-slate-100">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2.5">
+              <KeyRound className="w-3.5 h-3.5 text-slate-400" />
+              <span>Quick Demo Accounts</span>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {DEMO_ACCOUNTS.map((acc) => {
+                const Icon = acc.icon;
+                return (
+                  <button
+                    key={acc.role}
+                    type="button"
+                    onClick={() => handleQuickFill(acc.username, acc.password)}
+                    className={`flex flex-col items-center justify-center p-2 rounded-xl border text-center transition-all cursor-pointer ${acc.color}`}
+                  >
+                    <Icon className="w-4 h-4 mb-1" />
+                    <span className="text-xs font-semibold leading-tight">{acc.role}</span>
+                    <span className="text-[10px] opacity-75 font-mono">{acc.username}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
+
+        <p className="text-center text-[11px] text-slate-400 mt-6">
+          Scholara Multi-Level K-12 System &bull; Secure Authentication
+        </p>
       </div>
     </div>
   );

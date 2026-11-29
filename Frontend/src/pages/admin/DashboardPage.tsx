@@ -434,15 +434,15 @@ export function DashboardPage() {
             </div>
             <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600 tabular-nums">
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-sm bg-[#4F5DF5]" aria-hidden="true" />
+                <span className="w-2.5 h-2.5 rounded-full bg-indigo-600" aria-hidden="true" />
                 Present: {stats?.attendanceSummary.present ?? 0}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-sm bg-[#D97706]" aria-hidden="true" />
+                <span className="w-2.5 h-2.5 rounded-full bg-amber-500" aria-hidden="true" />
                 Late: {stats?.attendanceSummary.late ?? 0}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-sm bg-[#DC2626]" aria-hidden="true" />
+                <span className="w-2.5 h-2.5 rounded-full bg-rose-500" aria-hidden="true" />
                 Absent: {stats?.attendanceSummary.absent ?? 0}
               </span>
             </div>
@@ -475,14 +475,16 @@ export function DashboardPage() {
                   />
                   <Tooltip
                     contentStyle={{
-                      borderRadius: '8px',
+                      borderRadius: '12px',
                       border: '1px solid #e2e8f0',
+                      boxShadow: '0 10px 15px -3px rgba(15, 23, 42, 0.08)',
                       fontSize: '12px',
+                      padding: '8px 12px',
                     }}
                   />
-                  <Bar dataKey="Present" fill="#4F5DF5" maxBarSize={24} radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="Late" fill="#D97706" maxBarSize={24} radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="Absent" fill="#DC2626" maxBarSize={24} radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="Present" fill="#4F46E5" maxBarSize={24} radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="Late" fill="#F59E0B" maxBarSize={24} radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="Absent" fill="#EF4444" maxBarSize={24} radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             )}

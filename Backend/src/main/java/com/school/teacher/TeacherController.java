@@ -99,6 +99,27 @@ public class TeacherController {
         return ResponseEntity.ok(Map.of("message", "Teacher archived"));
     }
 
+    @PutMapping("/{id}/status")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Teacher> updateStatus(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> body
+    ) {
+        String status = body != null ? body.get("status") : "ACTIVE";
+        return ResponseEntity.ok(teacherService.toggleStatus(id, status));
+    }
+
+    @PutMapping("/{id}/reset-password")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, String>> resetPassword(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> body
+    ) {
+        String newPassword = body != null ? body.get("newPassword") : null;
+        teacherService.resetPassword(id, newPassword);
+        return ResponseEntity.ok(Map.of("message", "Teacher password reset successfully"));
+    }
+
     @Data
     public static class ImportTeachersRequest {
         private List<TeacherService.TeacherPayload> rows;

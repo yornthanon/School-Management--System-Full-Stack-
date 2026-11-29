@@ -100,14 +100,19 @@ public class ClassroomService {
                 ? classroom.getAttendanceMode().trim().toUpperCase()
                 : ("PRIMARY".equals(level) ? "DAILY" : "PER_PERIOD");
 
+        String year = classroom.getAcademicYear() != null && !classroom.getAcademicYear().isBlank()
+                ? classroom.getAcademicYear().trim()
+                : "2026-2027";
+        if (classroomRepository.existsByNameIgnoreCaseAndAcademicYear(cleanName, year)) {
+            throw new IllegalArgumentException("Classroom '" + cleanName + "' already exists in academic year " + year);
+        }
+
         classroom.setName(cleanName);
         classroom.setGrade(cleanGrade);
         classroom.setEducationLevel(level);
         classroom.setStream(stream);
         classroom.setAttendanceMode(attMode);
-        classroom.setAcademicYear(classroom.getAcademicYear() != null && !classroom.getAcademicYear().isBlank()
-                ? classroom.getAcademicYear().trim()
-                : "2026-2027");
+        classroom.setAcademicYear(year);
         classroom.setRoomNumber(classroom.getRoomNumber() != null ? classroom.getRoomNumber().trim() : "Room 101");
         if (classroom.getCapacity() == null || classroom.getCapacity() <= 0) {
             classroom.setCapacity(30);
@@ -119,8 +124,22 @@ public class ClassroomService {
     public Classroom update(Long id, Classroom details) {
         Classroom classroom = classroomRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Classroom not found: " + id));
+
+        String updatedName = details.getName() != null && !details.getName().isBlank()
+                ? details.getName().trim()
+                : classroom.getName();
+        String updatedYear = details.getAcademicYear() != null && !details.getAcademicYear().isBlank()
+                ? details.getAcademicYear().trim()
+                : classroom.getAcademicYear();
+
+        classroomRepository.findByNameIgnoreCaseAndAcademicYear(updatedName, updatedYear)
+                .filter(other -> !other.getId().equals(id))
+                .ifPresent(other -> {
+                    throw new IllegalArgumentException("Classroom '" + updatedName + "' already exists in academic year " + updatedYear);
+                });
+
         if (details.getName() != null && !details.getName().isBlank()) {
-            classroom.setName(details.getName().trim());
+            classroom.setName(updatedName);
         }
         if (details.getGrade() != null && !details.getGrade().isBlank()) {
             classroom.setGrade(details.getGrade().trim());
@@ -135,7 +154,7 @@ public class ClassroomService {
             classroom.setAttendanceMode(details.getAttendanceMode().trim().toUpperCase());
         }
         if (details.getAcademicYear() != null && !details.getAcademicYear().isBlank()) {
-            classroom.setAcademicYear(details.getAcademicYear().trim());
+            classroom.setAcademicYear(updatedYear);
         }
         if (details.getRoomNumber() != null) {
             classroom.setRoomNumber(details.getRoomNumber().trim());

@@ -1,5 +1,6 @@
 package com.school.subject;
 
+import com.school.classroomsubject.ClassroomSubjectRepository;
 import com.school.common.exceptions.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,9 +13,14 @@ import java.util.Optional;
 public class SubjectService {
 
     private final SubjectRepository subjectRepository;
+    private final ClassroomSubjectRepository classroomSubjectRepository;
 
-    public SubjectService(SubjectRepository subjectRepository) {
+    public SubjectService(
+            SubjectRepository subjectRepository,
+            ClassroomSubjectRepository classroomSubjectRepository
+    ) {
         this.subjectRepository = subjectRepository;
+        this.classroomSubjectRepository = classroomSubjectRepository;
     }
 
     public List<Subject> findAll() {
@@ -41,8 +47,13 @@ public class SubjectService {
         if (subjectRepository.existsByCodeIgnoreCase(cleanCode)) {
             throw new IllegalArgumentException("Subject code already exists");
         }
+        String cleanName = subject.getName().trim();
+        if (subjectRepository.existsByNameIgnoreCase(cleanName)) {
+            throw new IllegalArgumentException("Subject name already exists");
+        }
+
         subject.setCode(cleanCode);
-        subject.setName(subject.getName().trim());
+        subject.setName(cleanName);
         subject.setDepartment(subject.getDepartment() != null && !subject.getDepartment().isBlank()
                 ? subject.getDepartment().trim()
                 : "General");
@@ -84,7 +95,13 @@ public class SubjectService {
             subject.setCode(cleanCode);
         }
         if (subjectDetails.getName() != null && !subjectDetails.getName().isBlank()) {
-            subject.setName(subjectDetails.getName().trim());
+            String cleanName = subjectDetails.getName().trim();
+            subjectRepository.findByNameIgnoreCase(cleanName)
+                    .filter(other -> !other.getId().equals(id))
+                    .ifPresent(other -> {
+                        throw new IllegalArgumentException("Subject name already exists");
+                    });
+            subject.setName(cleanName);
         }
         if (subjectDetails.getDepartment() != null && !subjectDetails.getDepartment().isBlank()) {
             subject.setDepartment(subjectDetails.getDepartment().trim());
@@ -117,6 +134,9 @@ public class SubjectService {
     public void delete(Long id) {
         if (!subjectRepository.existsById(id)) {
             throw new ResourceNotFoundException("Subject not found: " + id);
+        }
+        if (classroomSubjectRepository.existsBySubjectId(id)) {
+            throw new IllegalStateException("Cannot delete subject because it is currently assigned to one or more classrooms");
         }
         subjectRepository.deleteById(id);
     }
