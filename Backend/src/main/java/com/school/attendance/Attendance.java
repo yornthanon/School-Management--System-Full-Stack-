@@ -10,13 +10,16 @@ import lombok.EqualsAndHashCode;
 import java.time.LocalDate;
 
 @Entity
-@Table(name = "attendance")
+@Table(name = "attendances")
 @Data
 @EqualsAndHashCode(callSuper = true)
 public class Attendance extends BaseEntity {
 
     @Column(name = "student_id", nullable = false)
     private Long studentId;
+
+    @Column(name = "enrollment_id")
+    private Long enrollmentId;
 
     @Column(name = "classroom_id", nullable = false)
     private Long classroomId;
@@ -30,7 +33,7 @@ public class Attendance extends BaseEntity {
     @Column(name = "period_number")
     private Integer periodNumber;
 
-    @Column(nullable = false)
+    @Column(name = "attendance_date", nullable = false)
     private LocalDate date;
 
     @Column(name = "check_in_time")
