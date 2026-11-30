@@ -9,6 +9,8 @@ import jakarta.persistence.Table;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+import java.time.LocalDate;
+
 @Entity
 @Table(name = "users")
 @Data
@@ -18,7 +20,10 @@ public class User extends BaseEntity {
     @Column(nullable = false, unique = true)
     private String username;
 
-    @Column(nullable = false)
+    @Column(name = "password_hash", nullable = false)
+    private String passwordHash;
+
+    @Column(name = "password")
     private String password;
 
     @Column(nullable = false, unique = true)
@@ -28,9 +33,36 @@ public class User extends BaseEntity {
     @Enumerated(EnumType.STRING)
     private Role role = Role.STUDENT;
 
-    @Column(nullable = false)
-    private Boolean active = true;
+    @Column(name = "first_name")
+    private String firstName;
+
+    @Column(name = "last_name")
+    private String lastName;
 
     @Column(name = "full_name")
     private String fullName;
+
+    @Column(nullable = false)
+    private Boolean active = true;
+
+    @Column(name = "gender")
+    private String gender;
+
+    @Column(name = "dob")
+    private LocalDate dob;
+
+    @Column(name = "phone")
+    private String phone;
+
+    @Column(columnDefinition = "TEXT")
+    private String address;
+
+    @Column(name = "deleted_at")
+    private String deletedAt;
+
+    @Column(name = "created_by")
+    private Long createdBy;
+
+    @Column(name = "updated_by")
+    private Long updatedBy;
 }

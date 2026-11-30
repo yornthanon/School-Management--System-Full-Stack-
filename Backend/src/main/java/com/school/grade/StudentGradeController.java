@@ -179,7 +179,7 @@ public class StudentGradeController {
 
         List<Attendance> attRows = attendanceRepository.findByStudentId(student.getId()).stream()
                 .filter(a -> classroom == null || a.getClassroomId().equals(classroom.getId()))
-                .filter(a -> monthFilter.isEmpty() || a.getDate().startsWith(monthFilter))
+                .filter(a -> monthFilter.isEmpty() || a.getDate().toString().startsWith(monthFilter))
                 .toList();
         long present = attRows.stream().filter(a -> "PRESENT".equalsIgnoreCase(a.getStatus())).count();
         long late = attRows.stream().filter(a -> "LATE".equalsIgnoreCase(a.getStatus())).count();

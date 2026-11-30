@@ -120,8 +120,8 @@ public class EnrollmentService {
                     "Classroom " + classroom.getName() + " is at full capacity (" + classroom.getCapacity() + ")");
         }
 
-        if (enrollment.getEnrolledDate() == null || enrollment.getEnrolledDate().isBlank()) {
-            enrollment.setEnrolledDate(LocalDate.now().toString());
+        if (enrollment.getEnrolledDate() == null) {
+            enrollment.setEnrolledDate(LocalDate.now());
         }
         if (enrollment.getStatus() == null || enrollment.getStatus().isBlank()) {
             enrollment.setStatus("ENROLLED");
@@ -168,9 +168,9 @@ public class EnrollmentService {
             throw new IllegalArgumentException(classroom.getName() + " only has " + remaining + " seat(s) left");
         }
 
-        String dateStr = enrolledDate != null && !enrolledDate.isBlank()
-                ? enrolledDate.trim()
-                : LocalDate.now().toString();
+        LocalDate dateStr = enrolledDate != null && !enrolledDate.isBlank()
+                ? LocalDate.parse(enrolledDate.trim())
+                : LocalDate.now();
 
         List<Enrollment> created = new ArrayList<>();
         for (Long sid : uniqueIds) {

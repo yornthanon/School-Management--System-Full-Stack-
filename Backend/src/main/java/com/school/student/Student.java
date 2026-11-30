@@ -7,6 +7,8 @@ import jakarta.persistence.Table;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+import java.time.LocalDate;
+
 @Entity
 @Table(name = "students")
 @Data
@@ -43,11 +45,14 @@ public class Student extends BaseEntity {
     @Column(name = "date_of_birth")
     private String dateOfBirth;
 
-    @Column(name = "address")
+    @Column(columnDefinition = "TEXT")
     private String address;
 
     @Column(name = "admission_date")
-    private String admissionDate;
+    private LocalDate admissionDate;
+
+    @Column(name = "current_status")
+    private String currentStatus;
 
     @Column(nullable = false)
     private String status = "ACTIVE";
@@ -57,4 +62,10 @@ public class Student extends BaseEntity {
 
     @Column(name = "deleted_at")
     private String deletedAt;
+
+    @Column(name = "created_by")
+    private Long createdBy;
+
+    @Column(name = "updated_by")
+    private Long updatedBy;
 }

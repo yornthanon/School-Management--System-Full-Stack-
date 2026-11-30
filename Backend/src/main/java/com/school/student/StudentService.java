@@ -197,8 +197,8 @@ public class StudentService {
                 : "2010-01-01");
         student.setAddress(payload.getAddress() != null ? payload.getAddress().trim() : "");
         student.setAdmissionDate(payload.getAdmissionDate() != null && !payload.getAdmissionDate().isBlank()
-                ? payload.getAdmissionDate().trim()
-                : LocalDate.now().toString());
+                ? LocalDate.parse(payload.getAdmissionDate().trim())
+                : LocalDate.now());
         student.setStatus(normalizeStatus(payload.getStatus()));
         student.setAvatarIndex(payload.getAvatarIndex() != null
                 ? payload.getAvatarIndex()
@@ -267,7 +267,7 @@ public class StudentService {
             student.setAddress(details.getAddress().trim());
         }
         if (details.getAdmissionDate() != null && !details.getAdmissionDate().isBlank()) {
-            student.setAdmissionDate(details.getAdmissionDate().trim());
+            student.setAdmissionDate(LocalDate.parse(details.getAdmissionDate().trim()));
         }
         if (details.getStatus() != null && !details.getStatus().isBlank()) {
             String upper = details.getStatus().trim().toUpperCase();

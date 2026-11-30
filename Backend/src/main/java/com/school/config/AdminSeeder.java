@@ -331,7 +331,7 @@ public class AdminSeeder {
         Enrollment e = new Enrollment();
         e.setStudentId(studentId);
         e.setClassroomId(classroomId);
-        e.setEnrolledDate(date);
+        e.setEnrolledDate(LocalDate.parse(date));
         e.setStatus("ENROLLED");
         return e;
     }
@@ -366,7 +366,7 @@ public class AdminSeeder {
         Attendance a = new Attendance();
         a.setStudentId(studentId);
         a.setClassroomId(classroomId);
-        a.setDate(date);
+        a.setDate(LocalDate.parse(date));
         a.setCheckInTime(checkIn);
         a.setCheckOutTime(checkOut);
         a.setStatus(status);

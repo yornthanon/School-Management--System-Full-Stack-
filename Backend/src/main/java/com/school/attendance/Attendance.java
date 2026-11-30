@@ -7,6 +7,8 @@ import jakarta.persistence.Table;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+import java.time.LocalDate;
+
 @Entity
 @Table(name = "attendance")
 @Data
@@ -22,11 +24,14 @@ public class Attendance extends BaseEntity {
     @Column(name = "subject_id")
     private Long subjectId;
 
+    @Column(name = "term_id")
+    private Long termId;
+
     @Column(name = "period_number")
     private Integer periodNumber;
 
     @Column(nullable = false)
-    private String date;
+    private LocalDate date;
 
     @Column(name = "check_in_time")
     private String checkInTime;
@@ -41,4 +46,16 @@ public class Attendance extends BaseEntity {
 
     @Column(name = "recorded_by_id")
     private Long recordedById;
+
+    @Column(name = "is_active")
+    private Boolean isActive = true;
+
+    @Column(name = "deleted_at")
+    private String deletedAt;
+
+    @Column(name = "created_by")
+    private Long createdBy;
+
+    @Column(name = "updated_by")
+    private Long updatedBy;
 }

@@ -116,7 +116,7 @@ public class AdminOperationsController {
                 Enrollment nextEnroll = new Enrollment();
                 nextEnroll.setStudentId(sid);
                 nextEnroll.setClassroomId(targetRoom.getId());
-                nextEnroll.setEnrolledDate(today);
+                nextEnroll.setEnrolledDate(LocalDate.parse(today));
                 nextEnroll.setStatus("ENROLLED");
                 enrollmentRepository.save(nextEnroll);
                 student.setGradeLevel(targetRoom.getGrade());
