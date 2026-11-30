@@ -252,7 +252,15 @@ public class AdminSeeder {
             Role role,
             String fullName
     ) {
-        return userRepository.findByUsernameIgnoreCase(username).orElseGet(() -> {
+        return userRepository.findByUsernameIgnoreCase(username).map(existing -> {
+            existing.setUsername(username);
+            existing.setEmail(email);
+            existing.setPassword(passwordEncoder.encode(rawPassword));
+            existing.setRole(role);
+            existing.setActive(true);
+            existing.setFullName(fullName != null && !fullName.isBlank() ? fullName.trim() : existing.getFullName());
+            return userRepository.save(existing);
+        }).orElseGet(() -> {
             User user = new User();
             user.setUsername(username);
             user.setEmail(email);
