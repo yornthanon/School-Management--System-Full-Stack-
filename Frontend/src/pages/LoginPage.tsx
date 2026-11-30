@@ -39,8 +39,8 @@ function canRoleVisitPath(role: Role, path: string): boolean {
 const DEMO_ACCOUNTS = [
   {
     role: 'Admin',
-    username: 'admin',
-    password: 'admin123',
+    username: 'yornthanon',
+    password: '12345678',
     icon: ShieldCheck,
     color: 'text-indigo-600 bg-indigo-50 border-indigo-200/80 hover:bg-indigo-100/80',
   },
