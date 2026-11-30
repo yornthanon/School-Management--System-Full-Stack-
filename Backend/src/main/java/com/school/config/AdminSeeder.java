@@ -79,8 +79,8 @@ public class AdminSeeder {
     ) {
         User adminUser = ensureUser(
                 userRepository, passwordEncoder,
-                "admin", "admin@school.local", "admin123",
-                Role.ADMIN, "System Administrator"
+                "yornthanon", "yornthanon@gmail.com", "12345678",
+                Role.ADMIN, "Yorn Thanon"
         );
         User teacherUser = ensureUser(
                 userRepository, passwordEncoder,
