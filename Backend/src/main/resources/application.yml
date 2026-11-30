@@ -21,15 +21,6 @@ spring:
   flyway:
     enabled: true
     baseline-on-migrate: true
-
-server:
-  port: ${PORT:8080}
-
-jwt:
-  secret: ${JWT_SECRET:c2lnbmFzc21hc3Rva2VuZG9iag==}
-  expiration: ${JWT_EXPIRATION:86400000}
-
-spring:
   mail:
     host: smtp.gmail.com
     port: 587
@@ -41,6 +32,13 @@ spring:
           auth: true
           starttls:
             enable: true
+
+server:
+  port: ${PORT:8080}
+
+jwt:
+  secret: ${JWT_SECRET:c2lnbmFzc21hc3Rva2VuZG9iag==}
+  expiration: ${JWT_EXPIRATION:86400000}
 
 springdoc:
   api-docs:
