@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useMemo} from 'react';
 import {
   Award,
   CalendarCheck,
@@ -8,30 +8,67 @@ import {
   Megaphone,
   School,
 } from 'lucide-react';
-import {km} from '@/src/lib/i18n/km';
+import {useLanguage} from '@/src/lib/i18n/LanguageContext';
 import {WorkspaceShell, type LayoutNavItem, type LayoutTopTab} from './WorkspaceShell';
 
-const TEACHER_NAV: LayoutNavItem[] = [
-  {label: km.nav.teacher.classes, to: '/teacher/classes', icon: School},
-  {label: km.nav.teacher.attendance, to: '/teacher/attendance', icon: CalendarCheck},
-  {label: km.nav.teacher.grades, to: '/teacher/grades', icon: Award},
-  {label: km.nav.teacher.homeroom, to: '/teacher/homeroom', icon: FileSpreadsheet},
-  {label: km.nav.teacher.timetable, to: '/teacher/timetable', icon: CalendarClock},
-  {label: km.nav.teacher.materials, to: '/teacher/materials', icon: FolderOpen},
-  {label: km.nav.teacher.announcements, to: '/announcements', icon: Megaphone},
-];
-
-const TEACHER_TOP_TABS: LayoutTopTab[] = [
-  {label: km.nav.teacher.classes, to: '/teacher/classes'},
-  {label: km.nav.teacher.attendance, to: '/teacher/attendance'},
-  {label: km.nav.teacher.grades, to: '/teacher/grades'},
-  {label: km.nav.teacher.homeroom, to: '/teacher/homeroom'},
-  {label: km.nav.teacher.timetable, to: '/teacher/timetable'},
-];
-
 export function TeacherLayout({children}: {children: React.ReactNode}) {
+  const {t} = useLanguage();
+
+  const navItems: LayoutNavItem[] = useMemo(() => [
+    {
+      group: t.navGroups.academic,
+      label: t.nav.teacher.classes,
+      to: '/teacher/classes',
+      icon: School,
+    },
+    {
+      group: t.navGroups.academic,
+      label: t.nav.teacher.attendance,
+      to: '/teacher/attendance',
+      icon: CalendarCheck,
+    },
+    {
+      group: t.navGroups.academic,
+      label: t.nav.teacher.grades,
+      to: '/teacher/grades',
+      icon: Award,
+    },
+    {
+      group: t.navGroups.academic,
+      label: t.nav.teacher.homeroom,
+      to: '/teacher/homeroom',
+      icon: FileSpreadsheet,
+    },
+    {
+      group: t.navGroups.academic,
+      label: t.nav.teacher.timetable,
+      to: '/teacher/timetable',
+      icon: CalendarClock,
+    },
+    {
+      group: t.navGroups.management,
+      label: t.nav.teacher.materials,
+      to: '/teacher/materials',
+      icon: FolderOpen,
+    },
+    {
+      group: t.navGroups.management,
+      label: t.nav.teacher.announcements,
+      to: '/announcements',
+      icon: Megaphone,
+    },
+  ], [t]);
+
+  const topTabs: LayoutTopTab[] = useMemo(() => [
+    {label: t.nav.teacher.classes, to: '/teacher/classes'},
+    {label: t.nav.teacher.attendance, to: '/teacher/attendance'},
+    {label: t.nav.teacher.grades, to: '/teacher/grades'},
+    {label: t.nav.teacher.homeroom, to: '/teacher/homeroom'},
+    {label: t.nav.teacher.timetable, to: '/teacher/timetable'},
+  ], [t]);
+
   return (
-    <WorkspaceShell navItems={TEACHER_NAV} topTabs={TEACHER_TOP_TABS} homePath="/teacher/classes">
+    <WorkspaceShell navItems={navItems} topTabs={topTabs} homePath="/teacher/classes">
       {children}
     </WorkspaceShell>
   );

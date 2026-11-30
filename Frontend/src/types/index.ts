@@ -65,6 +65,7 @@ export interface Student {
   guardianName: string;
   guardianPhone: string;
   dateOfBirth: string;
+  address?: string;
   admissionDate?: string;
   status: StudentStatus;
   avatarIndex?: number;

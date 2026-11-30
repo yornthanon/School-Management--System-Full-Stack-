@@ -17,13 +17,14 @@ import {
 import {toast} from 'sonner';
 import {getHomeRouteForRole} from '@/src/components/layout/RouteGuards';
 import {useAuth} from '@/src/hooks/useAuth';
+import {useLanguage} from '@/src/lib/i18n/LanguageContext';
+import {LanguageSwitcher} from '@/src/components/common/LanguageSwitcher';
 import {parseApiError} from '@/src/lib/errorParser';
-import {km} from '@/src/lib/i18n/km';
 import type {Role} from '@/src/types';
 
 const loginSchema = z.object({
-  username: z.string().trim().min(1, km.auth.usernameRequired),
-  password: z.string().min(1, km.auth.passwordRequired),
+  username: z.string().trim().min(1, 'Please enter a username / សូមបញ្ចូលឈ្មោះគណនី'),
+  password: z.string().min(1, 'Please enter a password / សូមបញ្ចូលពាក្យសម្ងាត់'),
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
@@ -61,6 +62,7 @@ const DEMO_ACCOUNTS = [
 
 export function LoginPage() {
   const {login} = useAuth();
+  const {t} = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const [formError, setFormError] = useState<string | null>(null);
@@ -77,15 +79,15 @@ export function LoginPage() {
     setFormError(null);
     try {
       const signedInUser = await login(values.username, values.password);
-      toast.success(km.auth.signedInSuccess);
+      toast.success(t.auth.signedInSuccess);
       const target =
         from && canRoleVisitPath(signedInUser.role, from)
           ? from
           : getHomeRouteForRole(signedInUser.role);
       navigate(target, {replace: true});
     } catch (err) {
-      const parsed = parseApiError(err, km.auth.invalidCredentials);
-      setFormError(parsed.status === 401 ? km.auth.invalidCredentials : parsed.message);
+      const parsed = parseApiError(err, t.auth.invalidCredentials);
+      setFormError(parsed.status === 401 ? t.auth.invalidCredentials : parsed.message);
     }
   };
 
@@ -100,6 +102,11 @@ export function LoginPage() {
       {/* Decorative background glows */}
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-96 bg-gradient-to-b from-indigo-100/40 via-indigo-50/20 to-transparent pointer-events-none blur-3xl -z-10" />
 
+      {/* Language Switcher at Top Right */}
+      <div className="absolute top-5 right-5 z-20">
+        <LanguageSwitcher variant="login" />
+      </div>
+
       <div className="mx-auto w-full max-w-md">
         {/* Brand Header */}
         <div className="flex flex-col items-center justify-center gap-2 mb-8 text-center">
@@ -109,23 +116,23 @@ export function LoginPage() {
             </div>
             <div className="text-left">
               <span className="font-display font-bold text-2xl tracking-tight text-slate-900 block leading-none">
-                {km.brand.name}
+                {t.brand.name}
               </span>
               <span className="text-[11px] font-semibold text-indigo-600 tracking-wide uppercase mt-1 block">
                 Enterprise Education
               </span>
             </div>
           </div>
-          <p className="text-xs text-slate-500 mt-2 max-w-xs">{km.brand.highSchoolSubtitle}</p>
+          <p className="text-xs text-slate-500 mt-2 max-w-xs">{t.brand.highSchoolSubtitle}</p>
         </div>
 
         {/* Login Card */}
         <div className="bg-white border border-slate-200/90 rounded-2xl p-7 sm:p-8 shadow-card hover:shadow-card-hover transition-shadow duration-200">
           <div className="border-b border-slate-100 pb-5">
             <h1 className="font-display text-xl font-bold text-slate-900 tracking-tight">
-              {km.auth.title}
+              {t.auth.title}
             </h1>
-            <p className="mt-1 text-xs text-slate-500 leading-relaxed">{km.auth.subtitle}</p>
+            <p className="mt-1 text-xs text-slate-500 leading-relaxed">{t.auth.subtitle}</p>
           </div>
 
           {formError ? (
@@ -143,7 +150,7 @@ export function LoginPage() {
                 htmlFor="login-username"
                 className="block text-xs font-medium text-slate-700 mb-1.5"
               >
-                {km.auth.usernameLabel}
+                {t.auth.usernameLabel}
               </label>
               <div className="relative">
                 <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -152,7 +159,7 @@ export function LoginPage() {
                   type="text"
                   autoComplete="username"
                   {...loginForm.register('username')}
-                  placeholder={km.auth.usernamePlaceholder}
+                  placeholder={t.auth.usernamePlaceholder}
                   className="w-full pl-9 pr-3 py-2 text-sm text-slate-900 bg-white border border-slate-200 rounded-lg shadow-2xs transition-all placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
                 />
               </div>
@@ -169,7 +176,7 @@ export function LoginPage() {
                   htmlFor="login-password"
                   className="block text-xs font-medium text-slate-700"
                 >
-                  {km.auth.passwordLabel}
+                  {t.auth.passwordLabel}
                 </label>
               </div>
               <div className="relative">
@@ -179,7 +186,7 @@ export function LoginPage() {
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
                   {...loginForm.register('password')}
-                  placeholder={km.auth.passwordPlaceholder}
+                  placeholder={t.auth.passwordPlaceholder}
                   className="w-full pl-9 pr-10 py-2 text-sm text-slate-900 bg-white border border-slate-200 rounded-lg shadow-2xs transition-all placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
                 />
                 <button
@@ -203,7 +210,7 @@ export function LoginPage() {
               disabled={loginForm.formState.isSubmitting}
               className="w-full py-2.5 px-4 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 rounded-lg shadow-xs transition-all duration-150 active:scale-[0.99] disabled:opacity-50 disabled:pointer-events-none cursor-pointer mt-2"
             >
-              {loginForm.formState.isSubmitting ? km.common.loggingIn : km.common.login}
+              {loginForm.formState.isSubmitting ? t.common.loggingIn : t.common.login}
             </button>
           </form>
 

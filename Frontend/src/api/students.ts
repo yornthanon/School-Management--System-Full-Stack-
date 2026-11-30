@@ -44,6 +44,16 @@ export const studentsApi = {
   remove: async (id: number): Promise<void> => {
     await apiClient.delete(`/students/${id}`);
   },
+  updateStatus: async (id: number, status: string): Promise<Student> => {
+    const {data} = await apiClient.put<Student>(`/students/${id}/status`, {status});
+    return data;
+  },
+  resetPassword: async (id: number, newPassword: string): Promise<{message: string}> => {
+    const {data} = await apiClient.put<{message: string}>(`/students/${id}/reset-password`, {
+      newPassword,
+    });
+    return data;
+  },
   importCsvRows: async (
     rows: Array<Record<string, string>>,
   ): Promise<{

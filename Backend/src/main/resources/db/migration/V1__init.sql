@@ -48,7 +48,6 @@ CREATE TABLE IF NOT EXISTS students (
     guardian_name VARCHAR(255),
     guardian_phone VARCHAR(50),
     date_of_birth VARCHAR(50),
-    address VARCHAR(255),
     status VARCHAR(30) NOT NULL DEFAULT 'ACTIVE',
     created_at TIMESTAMP,
     updated_at TIMESTAMP
