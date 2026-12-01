@@ -1,8 +1,14 @@
-import 'dotenv/config';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import dotenv from 'dotenv';
 import express from 'express';
 import fs from 'fs';
-import path from 'path';
 import {createApiRouter} from './server/routes.ts';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+dotenv.config({ path: path.resolve(__dirname, '.env') });
 
 async function startServer() {
   const app = express();
@@ -12,7 +18,10 @@ async function startServer() {
   app.set('trust proxy', 1);
 
   const springApiUrl = process.env.SPRING_API_URL?.trim();
+  console.log(`[server] SPRING_API_URL=${springApiUrl ?? '(not set)'}`);
+
   if (springApiUrl) {
+    console.log(`[server] Proxy mode: /api -> ${springApiUrl}`);
     const targetBase = new URL(springApiUrl.replace(/\/+$/, ''));
     app.use('/api', express.raw({type: '*/*', limit: '1mb'}), async (req, res) => {
       try {
@@ -69,6 +78,7 @@ async function startServer() {
       }
     });
   } else {
+    console.log('[server] Mock mode: using in-memory fake API');
     app.use(express.json({limit: '1mb'}));
     app.use('/api', createApiRouter());
   }
