@@ -119,7 +119,7 @@ export function LoginPage() {
                 {t.brand.name}
               </span>
               <span className="text-[11px] font-semibold text-indigo-600 tracking-wide uppercase mt-1 block">
-                Enterprise Education
+                ថ្នាក់ទី១ ដល់ទី១២
               </span>
             </div>
           </div>
@@ -134,15 +134,6 @@ export function LoginPage() {
             </h1>
             <p className="mt-1 text-xs text-slate-500 leading-relaxed">{t.auth.subtitle}</p>
           </div>
-
-          {formError ? (
-            <div
-              role="alert"
-              className="mt-5 px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700 leading-relaxed"
-            >
-              {formError}
-            </div>
-          ) : null}
 
           <form onSubmit={loginForm.handleSubmit(onLoginSubmit)} className="mt-5 space-y-4">
             <div>
@@ -160,7 +151,7 @@ export function LoginPage() {
                   autoComplete="username"
                   {...loginForm.register('username')}
                   placeholder={t.auth.usernamePlaceholder}
-                  className="w-full pl-9 pr-3 py-2 text-sm text-slate-900 bg-white border border-slate-200 rounded-lg shadow-2xs transition-all placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  className="w-full pl-9 pr-3 py-2 text-sm text-slate-900 bg-white border border-slate-200 rounded-lg shadow-2xs transition-all placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
                 />
               </div>
               {loginForm.formState.errors.username ? (
@@ -187,7 +178,7 @@ export function LoginPage() {
                   autoComplete="current-password"
                   {...loginForm.register('password')}
                   placeholder={t.auth.passwordPlaceholder}
-                  className="w-full pl-9 pr-10 py-2 text-sm text-slate-900 bg-white border border-slate-200 rounded-lg shadow-2xs transition-all placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  className="w-full pl-9 pr-10 py-2 text-sm text-slate-900 bg-white border border-slate-200 rounded-lg shadow-2xs transition-all placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
                 />
                 <button
                   type="button"
@@ -210,38 +201,77 @@ export function LoginPage() {
               disabled={loginForm.formState.isSubmitting}
               className="w-full py-2.5 px-4 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 rounded-lg shadow-xs transition-all duration-150 active:scale-[0.99] disabled:opacity-50 disabled:pointer-events-none cursor-pointer mt-2"
             >
-              {loginForm.formState.isSubmitting ? t.common.loggingIn : t.common.login}
+              {loginForm.formState.isSubmitting ? (
+                <>
+                  <svg
+                    className="animate-spin -ml-1 mr-2 h-4 w-4 text-white"
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                  >
+                    <circle
+                      className="opacity-25"
+                      cx="12"
+                      cy="12"
+                      r="10"
+                      stroke="currentColor"
+                      strokeWidth="4"
+                    ></circle>
+                    <path
+                      className="opacity-75"
+                      fill="currentColor"
+                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                    ></path>
+                  </svg>
+                  {t.common.loggingIn}
+                </>
+              ) : (
+                t.common.login
+              )}
             </button>
           </form>
 
-          {/* Quick Demo Switcher */}
-          <div className="mt-7 pt-5 border-t border-slate-100">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2.5">
-              <KeyRound className="w-3.5 h-3.5 text-slate-400" />
-              <span>Quick Demo Accounts</span>
+          {formError ? (
+            <div
+              role="alert"
+              className="mt-4 px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700 leading-relaxed"
+            >
+              {formError}
             </div>
-            <div className="grid grid-cols-3 gap-2">
-              {DEMO_ACCOUNTS.map((acc) => {
-                const Icon = acc.icon;
-                return (
-                  <button
-                    key={acc.role}
-                    type="button"
-                    onClick={() => handleQuickFill(acc.username, acc.password)}
-                    className={`flex flex-col items-center justify-center p-2 rounded-xl border text-center transition-all cursor-pointer ${acc.color}`}
-                  >
-                    <Icon className="w-4 h-4 mb-1" />
-                    <span className="text-xs font-semibold leading-tight">{acc.role}</span>
-                    <span className="text-[10px] opacity-75 font-mono">{acc.username}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          ) : null}
+
+          {import.meta.env.DEV && (
+            <>
+              {/* Quick Demo Switcher */}
+              <div className="mt-7 pt-5 border-t border-slate-100">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2.5">
+                  <KeyRound className="w-3.5 h-3.5 text-slate-400" />
+                  <span>{t.auth.demoAccounts}</span>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {DEMO_ACCOUNTS.map((acc) => {
+                    const Icon = acc.icon;
+                    return (
+                      <button
+                        key={acc.role}
+                        type="button"
+                        onClick={() => handleQuickFill(acc.username, acc.password)}
+                        className={`flex flex-col items-center justify-center p-2 rounded-xl border text-center transition-all cursor-pointer ${acc.color}`}
+                      >
+                        <Icon className="w-4 h-4 mb-1" />
+                        <span className="text-xs font-semibold leading-tight">{acc.role}</span>
+                        <span className="text-[10px] opacity-75 font-mono">{acc.username}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </>
+          )}
         </div>
 
         <p className="text-center text-[11px] text-slate-400 mt-6">
-          Scholara Multi-Level K-12 System &bull; Secure Authentication
+          {t.auth.footerText}
         </p>
       </div>
     </div>

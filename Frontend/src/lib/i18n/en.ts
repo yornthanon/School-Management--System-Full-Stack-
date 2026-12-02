@@ -137,6 +137,8 @@ export const en = {
     invalidCredentials: 'Invalid username or password',
     signedInSuccess: 'Signed in successfully',
     sessionExpired: 'Your session has expired. Please sign in again.',
+    demoAccounts: 'Quick Demo Accounts',
+    footerText: 'Scholara Multi-Level K-12 System • Secure Authentication',
   },
 
   forbidden: {

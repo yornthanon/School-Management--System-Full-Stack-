@@ -137,6 +137,8 @@ export const km = {
     invalidCredentials: 'ឈ្មោះគណនី ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ',
     signedInSuccess: 'ចូលប្រើបានជោគជ័យ',
     sessionExpired: 'សម័យការរបស់អ្នកបានផុតកំណត់។ សូមចូលប្រើម្តងទៀត។',
+    demoAccounts: 'គណនីទស្សនៈប្រើរួម',
+    footerText: 'ប្រព័ន្ធគ្រប់គ្រងសាលា Scholara • ចូលប្រើដោយសុខភាព',
   },
 
   forbidden: {
