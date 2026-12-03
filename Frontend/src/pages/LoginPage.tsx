@@ -70,14 +70,6 @@ export function LoginPage() {
       <div className="mx-auto w-full max-w-md">
         {/* Brand Header */}
         <div className="flex flex-col items-center justify-center gap-2 mb-8 text-center">
-          <div className="text-left">
-            <span className="font-display font-bold text-2xl tracking-tight text-slate-900 block leading-none">
-              {t.brand.name}
-            </span>
-            <span className="text-[11px] font-semibold text-indigo-600 tracking-wide uppercase mt-1 block">
-              ថ្នាក់ទី១ ដល់ទី១២
-            </span>
-          </div>
         </div>
 
         {/* Login Card */}
