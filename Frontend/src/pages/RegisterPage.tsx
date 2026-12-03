@@ -51,7 +51,7 @@ export function RegisterPage() {
             <GraduationCap className="w-5 h-5" />
           </div>
           <span className="font-display font-bold text-xl tracking-tight text-slate-900">
-            Scholara
+            RUPP
           </span>
         </div>
 

@@ -1,6 +1,6 @@
 export const km = {
   brand: {
-    name: 'Scholara',
+    name: 'RUPP',
     highSchoolSubtitle: 'ប្រព័ន្ធគ្រប់គ្រងសាលារៀនកម្រិត K–12 (ថ្នាក់ទី១ ដល់ ទី១២)',
   },
 
@@ -122,11 +122,11 @@ export const km = {
     studentMaterials: 'ឯកសារសិក្សា',
     announcements: 'សេចក្តីជូនដំណឹងសាលា',
     profile: 'គណនីផ្ទាល់ខ្លួន',
-    fallback: 'Scholara',
+    fallback: 'RUPP',
   },
 
   auth: {
-    title: 'ចូលប្រើប្រព័ន្ធ Scholara',
+    title: 'ចូលប្រើប្រព័ន្ធ RUPP',
     subtitle: 'សូមបញ្ចូលឈ្មោះគណនី ឬអ៊ីមែល និងពាក្យសម្ងាត់ដើម្បីចូលដំណើរការ។',
     usernameLabel: 'ឈ្មោះគណនី ឬអ៊ីមែល',
     usernamePlaceholder: 'បញ្ចូលឈ្មោះគណនី ឬអ៊ីមែល',
@@ -138,7 +138,6 @@ export const km = {
     signedInSuccess: 'ចូលប្រើបានជោគជ័យ',
     sessionExpired: 'សម័យការរបស់អ្នកបានផុតកំណត់។ សូមចូលប្រើម្តងទៀត។',
     demoAccounts: 'គណនីទស្សនៈប្រើរួម',
-    footerText: 'ប្រព័ន្ធគ្រប់គ្រងសាលា Scholara • ចូលប្រើដោយសុខភាព',
   },
 
   forbidden: {

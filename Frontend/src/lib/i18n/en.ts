@@ -1,6 +1,6 @@
 export const en = {
   brand: {
-    name: 'Scholara',
+    name: 'RUPP',
     highSchoolSubtitle: 'Multi-Level K–12 School Management System (Grades 1–12)',
   },
 
@@ -122,11 +122,11 @@ export const en = {
     studentMaterials: 'Learning Resources',
     announcements: 'School Announcements',
     profile: 'Profile & Academic History',
-    fallback: 'Scholara',
+    fallback: 'RUPP',
   },
 
   auth: {
-    title: 'Sign in to Scholara',
+    title: 'Sign in to RUPP',
     subtitle: 'Enter your username and password to access your school account.',
     usernameLabel: 'Username',
     usernamePlaceholder: 'Enter username',
@@ -138,7 +138,7 @@ export const en = {
     signedInSuccess: 'Signed in successfully',
     sessionExpired: 'Your session has expired. Please sign in again.',
     demoAccounts: 'Quick Demo Accounts',
-    footerText: 'Scholara Multi-Level K-12 System • Secure Authentication',
+    footerText: 'RUPP Multi-Level K-12 System • Secure Authentication',
   },
 
   forbidden: {
