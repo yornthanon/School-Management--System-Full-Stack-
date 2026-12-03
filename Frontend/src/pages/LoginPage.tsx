@@ -3,17 +3,7 @@ import {useLocation, useNavigate} from 'react-router-dom';
 import {useForm} from 'react-hook-form';
 import {z} from 'zod';
 import {zodResolver} from '@hookform/resolvers/zod';
-import {
-  Eye,
-  EyeOff,
-  GraduationCap,
-  KeyRound,
-  Lock,
-  ShieldCheck,
-  Sparkles,
-  User,
-  UserCheck,
-} from 'lucide-react';
+import {Eye, EyeOff} from 'lucide-react';
 import {toast} from 'sonner';
 import {getHomeRouteForRole} from '@/src/components/layout/RouteGuards';
 import {useAuth} from '@/src/hooks/useAuth';
@@ -35,30 +25,6 @@ function canRoleVisitPath(role: Role, path: string): boolean {
   if (path.startsWith('/student')) return role === 'STUDENT';
   return path !== '/' && path !== '/dashboard';
 }
-
-const DEMO_ACCOUNTS = [
-  {
-    role: 'Admin',
-    username: 'yornthanon',
-    password: '12345678',
-    icon: ShieldCheck,
-    color: 'text-indigo-600 bg-indigo-50 border-indigo-200/80 hover:bg-indigo-100/80',
-  },
-  {
-    role: 'Teacher',
-    username: 'claire.bennett',
-    password: 'teacher123',
-    icon: UserCheck,
-    color: 'text-emerald-700 bg-emerald-50 border-emerald-200/80 hover:bg-emerald-100/80',
-  },
-  {
-    role: 'Student',
-    username: 'liam.carter',
-    password: 'student123',
-    icon: GraduationCap,
-    color: 'text-purple-700 bg-purple-50 border-purple-200/80 hover:bg-purple-100/80',
-  },
-];
 
 export function LoginPage() {
   const {login} = useAuth();
@@ -91,12 +57,6 @@ export function LoginPage() {
     }
   };
 
-  const handleQuickFill = (u: string, p: string) => {
-    loginForm.setValue('username', u, {shouldValidate: true});
-    loginForm.setValue('password', p, {shouldValidate: true});
-    setFormError(null);
-  };
-
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col justify-center py-12 px-4 sm:px-6 relative overflow-hidden">
       {/* Decorative background glows */}
@@ -110,20 +70,14 @@ export function LoginPage() {
       <div className="mx-auto w-full max-w-md">
         {/* Brand Header */}
         <div className="flex flex-col items-center justify-center gap-2 mb-8 text-center">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-indigo-600 via-indigo-600 to-indigo-500 text-white flex items-center justify-center shadow-md">
-              <GraduationCap className="w-6 h-6" />
-            </div>
-            <div className="text-left">
-              <span className="font-display font-bold text-2xl tracking-tight text-slate-900 block leading-none">
-                {t.brand.name}
-              </span>
-              <span className="text-[11px] font-semibold text-indigo-600 tracking-wide uppercase mt-1 block">
-                ថ្នាក់ទី១ ដល់ទី១២
-              </span>
-            </div>
+          <div className="text-left">
+            <span className="font-display font-bold text-2xl tracking-tight text-slate-900 block leading-none">
+              {t.brand.name}
+            </span>
+            <span className="text-[11px] font-semibold text-indigo-600 tracking-wide uppercase mt-1 block">
+              ថ្នាក់ទី១ ដល់ទី១២
+            </span>
           </div>
-          <p className="text-xs text-slate-500 mt-2 max-w-xs">{t.brand.highSchoolSubtitle}</p>
         </div>
 
         {/* Login Card */}
@@ -144,14 +98,13 @@ export function LoginPage() {
                 {t.auth.usernameLabel}
               </label>
               <div className="relative">
-                <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   id="login-username"
                   type="text"
                   autoComplete="username"
                   {...loginForm.register('username')}
                   placeholder={t.auth.usernamePlaceholder}
-                  className="w-full pl-9 pr-3 py-2 text-sm text-slate-900 bg-white border border-slate-200 rounded-lg shadow-2xs transition-all placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
+                  className="w-full pl-3 py-2 text-sm text-slate-900 bg-white border border-slate-200 rounded-lg shadow-2xs transition-all placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
                 />
               </div>
               {loginForm.formState.errors.username ? (
@@ -171,14 +124,13 @@ export function LoginPage() {
                 </label>
               </div>
               <div className="relative">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   id="login-password"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
                   {...loginForm.register('password')}
                   placeholder={t.auth.passwordPlaceholder}
-                  className="w-full pl-9 pr-10 py-2 text-sm text-slate-900 bg-white border border-slate-200 rounded-lg shadow-2xs transition-all placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
+                  className="w-full pl-3 pr-10 py-2 text-sm text-slate-900 bg-white border border-slate-200 rounded-lg shadow-2xs transition-all placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
                 />
                 <button
                   type="button"
@@ -240,34 +192,6 @@ export function LoginPage() {
             </div>
           ) : null}
 
-          {import.meta.env.DEV && (
-            <>
-              {/* Quick Demo Switcher */}
-              <div className="mt-7 pt-5 border-t border-slate-100">
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-2.5">
-                  <KeyRound className="w-3.5 h-3.5 text-slate-400" />
-                  <span>{t.auth.demoAccounts}</span>
-                </div>
-                <div className="grid grid-cols-3 gap-2">
-                  {DEMO_ACCOUNTS.map((acc) => {
-                    const Icon = acc.icon;
-                    return (
-                      <button
-                        key={acc.role}
-                        type="button"
-                        onClick={() => handleQuickFill(acc.username, acc.password)}
-                        className={`flex flex-col items-center justify-center p-2 rounded-xl border text-center transition-all cursor-pointer ${acc.color}`}
-                      >
-                        <Icon className="w-4 h-4 mb-1" />
-                        <span className="text-xs font-semibold leading-tight">{acc.role}</span>
-                        <span className="text-[10px] opacity-75 font-mono">{acc.username}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </>
-          )}
         </div>
 
         <p className="text-center text-[11px] text-slate-400 mt-6">
