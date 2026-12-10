@@ -1,0 +1,17 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:school_test;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false
+    show-sql: false
+  flyway:
+    enabled: false
+
+jwt:
+  secret: dGhpcyBpcyBhIHNhZmUgdGVzdC1vbmx5IHNlY3JldCBrZXkgZm9yLWp3dC0zMi1ieXRlcyE=
+  expiration: 86400000

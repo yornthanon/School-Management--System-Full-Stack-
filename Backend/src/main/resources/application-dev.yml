@@ -1,0 +1,26 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:school_db;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ${DB_PASSWORD:YOUR_NEON_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+  flyway:
+    enabled: false
+server:
+  port: 8080
+jwt:
+  secret: ${JWT_SECRET:dGhpcyBpcyBkZXZlbG9wbWVudCBzZWNyZXQ=}
+  expiration: ${JWT_EXPIRATION:86400000}
+app:
+  security:
+    jwt:
+      secret: ${JWT_SECRET:dGhpcyBpcyBkZXZlbG9wbWVudCBzZWNyZXQ=}
+      expiration: ${JWT_EXPIRATION:86400000}

@@ -1,0 +1,11 @@
+bin/
+build/
+.gradle/
+dist/
+node_modules/
+.idea/
+.env
+.env.local
+application-local.yml
+*.log
+.DS_Store

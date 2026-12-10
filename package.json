@@ -1,0 +1,13 @@
+{
+  "name": "school-management-system",
+  "private": true,
+  "workspaces": [
+    "Frontend"
+  ],
+  "scripts": {
+    "dev": "npm --prefix Frontend run dev",
+    "start": "npm --prefix Frontend run start",
+    "build": "npm --prefix Frontend run build",
+    "lint": "npm --prefix Frontend run lint"
+  }
+}
